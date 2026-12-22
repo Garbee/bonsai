@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf7ed">
-  <title>Gratitude Tree · Bonsai</title>
+  <title>Bonsai</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="bonsai.js"></script>
@@ -23,13 +23,13 @@
   <header>
     <div class="brand"><img src="mark.svg" alt="" width="48" height="42">Bonsai</div>
     <nav aria-label="Tree controls">
-      <button id="my-trees" aria-haspopup="dialog">
+      <button id="my-trees" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m12 3 10 5-10 5L2 8Zm-9 9 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/>
         </svg>
         My trees
       </button>
-      <button class="outline" id="new-tree" aria-haspopup="dialog">
+      <button class="outline" id="new-tree" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         New tree
       </button>
@@ -38,8 +38,8 @@
 
   <main>
     <div class="heading">
-      <h1 id="title">Gratitude Tree</h1>
-      <p class="progress" role="status">
+      <h1 id="title">Bonsai</h1>
+      <p class="progress" role="status" hidden>
         <img src="flower.svg" width="23" height="23" alt="">
         <span id="count">0 of 25 flowers</span>
       </p>
@@ -52,14 +52,14 @@
     </div>
 
     <div class="actions">
-      <button class="primary" id="write" aria-haspopup="dialog">
+      <button class="primary" id="write" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 16C3 8 11 3 21 2c-.4 4-1.3 7-3 9h-4l2 1.8C13 16 10 17 6 17m-4 5Q7 13 14 8"/>
         </svg>
         Leave a message
       </button>
       <button class="primary" id="next" hidden>View next tree <span aria-hidden="true">→</span></button>
-      <p id="hint">Each message adds a flower to this tree.</p>
+      <p id="hint" role="status"></p>
       <p id="storage-warning" role="alert" hidden>Storage unavailable. Changes will be lost on reload.</p>
     </div>
   </main>
@@ -68,7 +68,7 @@
     <button class="close" aria-label="Close">×</button>
     <h2 id="collection-title">My trees</h2>
     <div id="trees"></div>
-    <p class="note">Trees and messages are saved in this browser.</p>
+    <p class="note">This list and your messages are saved in this browser.</p>
   </dialog>
 
   <dialog id="plant" aria-labelledby="plant-title">
@@ -81,7 +81,8 @@
       <label>Flower limit
         <input name="limit" type="number" min="1" max="25" value="25" required>
       </label>
-      <p class="note">When this tree fills up, a new one will start automatically.</p>
+      <p class="note">Anyone with the link can see the tree name. Messages stay in this browser.</p>
+      <p id="plant-error" role="alert" hidden>Couldn’t create a tree. Try refreshing the page.</p>
       <button class="primary">Create tree</button>
     </form>
   </dialog>

@@ -1,32 +1,8 @@
--- Draft for a new database. Set both pragmas on every connection so that
+-- Draft for a new database after trees.sql. Set both pragmas on every connection so that
 -- foreign keys and the delete guards (including REPLACE) are enforced.
 PRAGMA foreign_keys = ON;
 PRAGMA recursive_triggers = ON;
 BEGIN IMMEDIATE;
-
-CREATE TABLE forms (
-    id INTEGER PRIMARY KEY,
-    public_id TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))) CHECK (length(public_id) > 0),
-    title TEXT NOT NULL CHECK (length(trim(title, char(9, 10, 11, 12, 13, 32))) > 0),
-    recipient_mode TEXT NOT NULL CHECK (recipient_mode IN ('person', 'group', 'open')),
-    fixed_recipient TEXT CHECK (length(trim(fixed_recipient, char(9, 10, 11, 12, 13, 32))) > 0),
-    default_flower_limit INTEGER NOT NULL DEFAULT 25 CHECK (default_flower_limit BETWEEN 1 AND 25),
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CHECK ((recipient_mode = 'open') = (fixed_recipient IS NULL))
-) STRICT;
-
-CREATE TABLE trees (
-    id INTEGER PRIMARY KEY,
-    form_id INTEGER NOT NULL REFERENCES forms(id),
-    number INTEGER NOT NULL CHECK (number >= 1),
-    seed INTEGER NOT NULL DEFAULT (random() & 4294967295) CHECK (seed BETWEEN 0 AND 4294967295),
-    flower_limit INTEGER NOT NULL CHECK (flower_limit BETWEEN 1 AND 25),
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    frozen_at TEXT,
-    UNIQUE (form_id, number)
-) STRICT;
-
-CREATE UNIQUE INDEX one_growing_tree_per_form ON trees(form_id) WHERE frozen_at IS NULL;
 
 -- One row is one flower. Both renderers use the same one-based position.
 CREATE TABLE feedback (
@@ -53,20 +29,6 @@ FROM feedback AS m
 JOIN trees AS t ON t.id = m.tree_id
 JOIN forms AS f ON f.id = t.form_id;
 
-CREATE TRIGGER start_first_tree AFTER INSERT ON forms
-BEGIN
-    INSERT INTO trees (form_id, number, flower_limit)
-    VALUES (NEW.id, 1, NEW.default_flower_limit);
-END;
-
--- Retargeting a form would change the recipients of historical flowers.
-CREATE TRIGGER keep_form_identity BEFORE UPDATE ON forms
-WHEN NEW.public_id <> OLD.public_id
-  OR NEW.recipient_mode <> OLD.recipient_mode OR NEW.fixed_recipient IS NOT OLD.fixed_recipient
-BEGIN
-    SELECT raise(ABORT, 'form links and recipients are fixed');
-END;
-
 CREATE TRIGGER validate_flower BEFORE INSERT ON feedback
 BEGIN
     SELECT raise(ABORT, 'expected the next position on a growing tree')
@@ -90,12 +52,6 @@ BEGIN
     WHERE t.id = NEW.tree_id;
 END;
 
-CREATE TRIGGER start_empty BEFORE INSERT ON trees
-WHEN NEW.frozen_at IS NOT NULL
-BEGIN
-    SELECT raise(ABORT, 'a new tree cannot be frozen');
-END;
-
 CREATE TRIGGER protect_tree BEFORE UPDATE ON trees
 WHEN OLD.frozen_at IS NOT NULL
   OR NEW.id <> OLD.id OR NEW.form_id <> OLD.form_id OR NEW.number <> OLD.number OR NEW.seed <> OLD.seed
@@ -106,11 +62,6 @@ WHEN OLD.frozen_at IS NOT NULL
   ))
 BEGIN
     SELECT raise(ABORT, 'cannot change this tree');
-END;
-
-CREATE TRIGGER keep_tree BEFORE DELETE ON trees
-BEGIN
-    SELECT raise(ABORT, 'trees cannot be deleted');
 END;
 
 CREATE TRIGGER prevent_feedback_update BEFORE UPDATE ON feedback

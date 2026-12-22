@@ -1,8 +1,16 @@
-# Bonsai database draft
+# Bonsai database
 
-The [SQLite schema][schema] targets a new database. The [server initializer][server]
-still uses the original two-column table. Run `pnpm test` to try the
-[schema tests][tests] without changing the server's SQLite file.
+The [server initializer][server] uses the [tree schema][trees] alongside
+the original two-column feedback table. `server create-tree TITLE [LIMIT]`
+inserts an open-ended form. A trigger creates its first tree in the same
+statement. The [web server][http] permits visitors to run that operation
+only when `BONSAI_ALLOW_PUBLIC_TREE_CREATION=true`. The browser stores
+messages and rollover trees locally.
+
+The rest of this document describes the shared feedback draft. On a new
+database, load the [tree schema][trees] followed by the [feedback
+schema][schema]. Run `pnpm test` to try the [schema tests][tests] in
+memory without changing the server's SQLite file.
 
 ## One form, many trees
 
@@ -86,6 +94,8 @@ chosen form and import them in ID order through the submission statement.
 Verify the row count and tree positions before retiring the original table.
 
 [schema]: ../crates/server/sql/schema.sql
+[trees]: ../crates/server/sql/trees.sql
+[http]: ../crates/server/http.js
 [server]: ../crates/server/src/main.rs
 [submit]: ../crates/server/sql/submit_feedback.sql
 [tests]: ../crates/server/tests/schema.rs

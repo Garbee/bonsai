@@ -29,7 +29,7 @@
     "ci:archive": "bash etc/ci/archive.sh",
     "ci:packages": "bash etc/ci/packages.sh",
     "ddr": "adrs -C doc/ddr",
-    "dev": "python3 -m http.server 5173 --bind 127.0.0.1 --directory web",
+    "dev": "cargo build --frozen --bin server && node crates/server/http.js",
     "lint": "cargo fmt --all --check && cargo clippy --frozen --workspace --all-targets -- -D warnings",
     "postinstall": "sh etc/git/install.sh",
     "release:build": "bash etc/release/build.sh",
@@ -37,7 +37,7 @@
     "release:prepare": "bash etc/release/prepare.sh",
     "release:preview": "bash etc/release/preview.sh",
     "start": "cargo run --frozen --bin server",
-    "test": "cargo test --frozen --workspace && node --test test/bonsai.test.js",
+    "test": "cargo test --frozen --workspace && node --test test/*.test.js",
     "test:shell": "bats test",
     "zizmor": "pnpm run actions:verify:local && zizmor --strict-collection --persona=auditor ."
   },

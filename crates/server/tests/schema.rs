@@ -2,6 +2,7 @@ use rusqlite::{Connection, Error, ErrorCode, Result, named_params};
 
 fn database() -> Result<Connection> {
     let db = Connection::open_in_memory()?;
+    db.execute_batch(include_str!("../sql/trees.sql"))?;
     db.execute_batch(include_str!("../sql/schema.sql"))?;
     Ok(db)
 }

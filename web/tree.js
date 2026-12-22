@@ -1,6 +1,7 @@
 const get = id => document.getElementById(id);
 const warnStorage = () => { get("storage-warning").hidden = false; };
-const garden = loadGarden(warnStorage);
+const localPreview = location.protocol === "file:";
+const garden = loadGarden(warnStorage, localPreview);
 const canvas = document.querySelector(".bonsai");
 let drawing;
 const plant = get("plant");
@@ -14,6 +15,7 @@ function nameOf(tree) {
 function showTree(index) {
   garden.current = index;
   const tree = garden.trees[index];
+  if (!localPreview) history.replaceState(null, "", tree.id ? `/?tree=${tree.id}` : "/");
   if (drawing?.seed !== tree.seed) {
     drawing = generateBonsai(tree.seed);
     drawBonsai(canvas, drawing);
@@ -22,6 +24,8 @@ function showTree(index) {
   const full = count === tree.limit;
   document.title = `${nameOf(tree)} · Bonsai`;
   get("title").textContent = nameOf(tree);
+  get("my-trees").hidden = false;
+  document.querySelector(".progress").hidden = false;
   get("count").textContent = `${count} of ${tree.limit} ${tree.limit === 1 ? "flower" : "flowers"}`;
   get("write").hidden = full;
   get("next").hidden = !full;
@@ -71,16 +75,28 @@ get("my-trees").onclick = () => {
   collection.showModal();
 };
 
-get("new-tree").onclick = () => plant.showModal();
-plant.querySelector("form").onsubmit = event => {
+get("new-tree").onclick = () => {
+  get("plant-error").hidden = true;
+  plant.showModal();
+};
+plant.querySelector("form").onsubmit = async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const { title, limit } = form.elements;
-  garden.trees.push(newTree(title.value.trim(), limit.valueAsNumber));
-  plant.close();
-  form.reset();
-  showTree(garden.trees.length - 1);
-  saveGarden(garden, warnStorage);
+  const submit = form.querySelector("button");
+  submit.disabled = true;
+  try {
+    const response = await fetch("/api/trees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: title.value.trim(), limit: limit.valueAsNumber }),
+    });
+    if (response.status !== 201) throw new Error("Tree creation failed");
+    location.assign(response.headers.get("Location"));
+  } catch {
+    get("plant-error").hidden = false;
+    submit.disabled = false;
+  }
 };
 
 get("write").onclick = () => compose.showModal();
@@ -106,4 +122,36 @@ get("next").onclick = () => {
   get("write").focus();
 };
 
-showTree(garden.current);
+async function start() {
+  if (localPreview) return showTree(garden.current);
+
+  const id = new URLSearchParams(location.search).get("tree");
+  get("my-trees").hidden = !garden.trees.length;
+  try {
+    const response = await fetch("/api/config");
+    if (response.ok && (await response.json()).allowPublicTreeCreation === true) {
+      get("new-tree").hidden = false;
+    }
+  } catch {
+    // A missing configuration never grants creation access.
+  }
+  if (id !== null) {
+    try {
+      const response = await fetch(`/api/trees/${encodeURIComponent(id)}`);
+      if (!response.ok) throw new Error("Tree not found");
+      openTree(garden, await response.json());
+      saveGarden(garden, warnStorage);
+    } catch {
+      get("hint").textContent = "Couldn’t open this tree. Check the link and try again.";
+      return;
+    }
+  }
+  if (garden.trees.length) return showTree(garden.current);
+
+  drawBonsai(canvas, generateBonsai(42));
+  get("hint").textContent = get("new-tree").hidden
+    ? "Open a tree link to leave a message."
+    : "Choose New tree to get started.";
+}
+
+start();

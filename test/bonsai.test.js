@@ -46,9 +46,9 @@ test("all 25 flowers fit on the canopy with room for touch targets", () => {
   }
 });
 
-test("first load, manual creation and rollover each draw a seed exactly once", () => {
+test("the offline sample, manual creation and rollover each draw a seed exactly once", () => {
   const { loadGarden, newTree, addMessage, saveGarden } = preview();
-  assert.equal(loadGarden().trees[0].seed, 0);
+  assert.equal(loadGarden(undefined, true).trees[0].seed, 0);
   const garden = loadGarden();
   assert.equal(garden.trees[0].seed, 0);
   garden.current = garden.trees.push(newTree("Test", 1)) - 1;
@@ -70,4 +70,20 @@ test("upgrading a garden preserves saved seeds and message order", () => {
   old.trees[1].seed = 0;
   assert.deepEqual(JSON.parse(JSON.stringify(upgraded)), old);
   assert.deepEqual(loadGarden(), upgraded);
+});
+
+test("the web preview waits for a tree link and preserves messages when reopened", () => {
+  const { loadGarden, openTree, addMessage, saveGarden } = preview();
+  const garden = loadGarden();
+  assert.equal(garden.trees.length, 0);
+  const tree = { id: "first", title: "Thanks", seed: 42, limit: 1 };
+  openTree(garden, tree);
+  addMessage(garden, { text: "Thanks!", sender: "Pat" });
+  saveGarden(garden);
+  const saved = loadGarden();
+  openTree(saved, tree);
+  assert.equal(saved.trees.length, 2);
+  assert.equal(saved.trees[saved.current].seed, 42);
+  assert.equal(saved.trees[0].messages[0].text, "Thanks!");
+  assert.equal(saved.trees[saved.trees[0].next].number, 2);
 });

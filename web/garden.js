@@ -16,22 +16,31 @@ function saveGarden(garden, onError) {
   }
 }
 
-function loadGarden(onError) {
+function loadGarden(onError, localPreview = false) {
+  const empty = () => ({ trees: localPreview ? [newTree("Gratitude Tree", 25)] : [], current: 0 });
   let garden;
   try {
     const saved = localStorage.getItem(storageKey);
     if (saved) garden = JSON.parse(saved);
   } catch {
     onError();
-    return { trees: [newTree("Gratitude Tree", 25)], current: 0 };
+    return empty();
   }
+  if (!garden && !localPreview) return empty();
   if (garden && garden.trees.every(tree => tree.seed != null)) return garden;
 
   // Persist the first seed immediately, including when upgrading older trees.
-  garden ??= { trees: [newTree("Gratitude Tree", 25)], current: 0 };
+  garden ??= empty();
   for (const tree of garden.trees) tree.seed ??= newSeed();
   saveGarden(garden, onError);
   return garden;
+}
+
+function openTree(garden, tree) {
+  const index = garden.trees.findIndex(saved => saved.id === tree.id);
+  garden.current = index === -1
+    ? garden.trees.push({ ...tree, number: 1, messages: [] }) - 1
+    : index;
 }
 
 function addMessage(garden, message) {
