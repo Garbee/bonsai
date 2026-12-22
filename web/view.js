@@ -20,6 +20,7 @@ function treeCamera(angle) {
 // wood stretches the same fine detail that speckles stones, glaze and moss.
 let grain;
 function surfaceGrain() {
+  if (grain) return grain;
   const random = randomRange(831);
   const field = new Float32Array(256 * 256);
   for (let step = 16; step >= 1; step /= 2) {
@@ -37,7 +38,8 @@ function surfaceGrain() {
       }
     }
   }
-  return field;
+  grain = field;
+  return grain;
 }
 
 function sampleGrain(x, y) {
@@ -89,7 +91,7 @@ function prepareProjection(model) {
 function modelTarget(canvas) {
   const { width, height } = canvas;
   const ctx = canvas.getContext("2d");
-  grain ??= surfaceGrain();
+  surfaceGrain();
   let rasterizer;
   try {
     if (typeof createRasterizer === "function") rasterizer = createRasterizer(width, height, grain);
@@ -306,7 +308,7 @@ function rasterize(points, triangles, width, height, frame, count = 0) {
   return depth;
 }
 
-function createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange) {
+function createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange, scenery) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let threeD = mode === "3d";
   let tree, model, drag, frame, picking, target, drawnAngle, blooming, turning;
@@ -342,12 +344,14 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChang
       lastDraw = now;
       const time = reducedMotion.matches ? undefined : windTime;
       picking = drawModel(canvas, model, angle, flowers.childElementCount, grown, bloom, target, time);
+      scenery.draw(tree.seed, time);
       // Cap idle redraws and give slower software renderers time for input.
       nextWind = now + Math.max(1000 / 24, 2 * (performance.now() - start));
       drawnAngle = angle;
       blooming = bloom < 1 && grown !== undefined;
       if (!windOnly) positionShadow();
     } else {
+      scenery.hide();
       drawBonsai(canvas, tree, leaves);
     }
     positionFlowers(windOnly);

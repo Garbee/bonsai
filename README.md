@@ -41,9 +41,11 @@ You can mix any background and holder.
 pnpm start create-tree "Christmas Wishes" --background noel --holder cranberry
 ```
 
-Everyone opening the link sees the same background and holder in 2D and
-3D. When a tree fills up, the next tree keeps both choices. Existing trees
-keep their original appearance.
+Everyone opening the link sees the same theme and holder. In 3D, the app
+uses the tree’s seed to draw the scenery. The view stays fixed as you turn
+the tree, while clouds and water move gently. The 2D view, creation preview,
+prints and downloaded keepsakes use the original background artwork.
+When a tree fills up, the next tree keeps both choices.
 
 Share the public link with readers. Send the key separately to contributors.
 Choose **Leave a message** and enter the key each time you add a flower.

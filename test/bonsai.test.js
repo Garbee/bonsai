@@ -13,7 +13,7 @@ function preview(saved = null) {
       setItem: (_, json) => { saved = json; },
     },
   });
-  for (const file of ["bonsai.js", "holders.js", "model.js", "view.js", "garden.js"]) {
+  for (const file of ["bonsai.js", "holders.js", "model.js", "scenery.js", "view.js", "garden.js"]) {
     runInContext(readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8"), context);
   }
   return context;
@@ -125,6 +125,8 @@ test("petals ruffle as a 3D flower opens and its center stays put", () => {
 function interactiveView(mode = "3d", onChange) {
   const app = preview();
   const frames = new Set(), angles = [], times = [];
+  const background = { hidden: true, dataset: { background: "valley" } };
+  const scene = { hidden: true, clientWidth: 1200, clientHeight: 900, builds: [], draws: [] };
   const motion = { matches: false };
   const doc = { hidden: false, addEventListener(name, callback) { this[name] = callback; } };
   Object.assign(app, {
@@ -132,6 +134,15 @@ function interactiveView(mode = "3d", onChange) {
     matchMedia: () => motion,
     requestAnimationFrame: callback => { frames.add(callback); return callback; },
     cancelAnimationFrame: callback => frames.delete(callback),
+    ResizeObserver: class {
+      constructor(resize) { scene.resize = resize; }
+      observe(canvas) { assert.equal(canvas, scene); }
+    },
+    buildScenery(canvas, seed, theme) {
+      scene.builds.push([seed, theme, canvas.width, canvas.height]);
+      return time => scene.draws.push(time);
+    },
+    devicePixelRatio: 1,
     modelBonsai: () => ({ foot: [{ x: 500, y: 750, z: 0 }], flowers: [] }),
     modelTarget: () => ({}),
     drawBonsai() {},
@@ -153,7 +164,8 @@ function interactiveView(mode = "3d", onChange) {
   const rotation = { hidden: true, querySelector: id => id === "#rotate-right" ? right : {} };
   const flowers = { children: [], childElementCount: 0, querySelector: () => null };
   const leaves = {};
-  const view = app.createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange);
+  const scenery = app.createScenery(scene, background);
+  const view = app.createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange, scenery);
   view.render(42);
   function step(now) {
     assert.equal(frames.size, 1);
@@ -161,8 +173,54 @@ function interactiveView(mode = "3d", onChange) {
     frames.clear();
     callback(now);
   }
-  return { angles, canvas, doc, frames, leaves, motion, right, rotation, step, times, toggle, view };
+  return { angles, background, canvas, doc, frames, leaves, motion, right, rotation, scene, step, times, toggle, view };
 }
+
+test("only 3D draws scenery, reusing the same landscape for wind, turns and messages", () => {
+  const { background, scene, right, step, times, toggle, view } = interactiveView("2d");
+  assert.equal(background.hidden, false);
+  assert.equal(scene.hidden, true);
+  assert.equal(scene.builds.length, 0);
+  toggle.onclick();
+  assert.equal(background.hidden, true);
+  assert.equal(scene.hidden, false);
+  step(100);
+  right.onclick();
+  step(250);
+  view.render(42);
+  assert.deepEqual(scene.draws, [...new Set(times)]);
+  assert.deepEqual(scene.builds, [[42, "valley", 1200, 900]]);
+  background.dataset.background = "moonrise";
+  view.render(42);
+  view.render(43);
+  assert.deepEqual(scene.builds.slice(1), [[42, "moonrise", 1200, 900], [43, "moonrise", 1200, 900]]);
+  toggle.onclick();
+  scene.resize();
+  assert.equal(scene.hidden, true);
+  assert.equal(background.hidden, false);
+  assert.equal(background.dataset.background, "moonrise");
+  assert.equal(scene.builds.length, 3);
+});
+
+test("turning the plant leaves a still landscape untouched, even after the wind stops", () => {
+  const { angles, frames, motion, right, scene, step } = interactiveView();
+  step(100);
+  const still = scene.draws.at(-1);
+  assert.ok(still > 0);
+  motion.matches = true;
+  motion.onchange();
+  right.onclick();
+  step(120);
+  assert.notEqual(angles.at(-1), 0);
+  assert.deepEqual(scene.draws, [0, still]);
+  scene.clientWidth = 390;
+  scene.clientHeight = 844;
+  scene.resize();
+  scene.resize();
+  assert.deepEqual(scene.builds.slice(1), [[42, "valley", 390, 844]]);
+  assert.deepEqual(scene.draws, [0, still, still]);
+  assert.equal(frames.size, 0);
+});
 
 test("only view=3d starts in 3D and the switch keeps its state across trees", () => {
   for (const mode of [null, "2d", "unknown"]) {

@@ -41,11 +41,16 @@ button svg {
   stroke-linejoin: round;
 }
 
-.scene {
+.scene, #scenery {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
+}
+#scenery { width: 100%; height: 100%; pointer-events: none; }
+@media print {
+  #scenery { display: none; }
+  #landscape { display: block; print-color-adjust: exact; }
 }
 .scene::before {
   content: "";
@@ -784,6 +789,7 @@ main:has(#read:not([hidden])) { justify-content: space-evenly; }
   .progress::before, .progress::after, #landscape > * { display: none; }
   .actions { align-self: start; }
   #landscape::before { opacity: .5; }
+  #scenery { mask-image: linear-gradient(to right, #0004 36%, black 64%); }
   main:has(#read:not([hidden])) { display: flex; padding: 65px 0 14px; gap: 8px; }
   main:has(#read:not([hidden])) .heading { display: none; }
   .stage:has(#read:not([hidden])) .tree { width: min(45vw, 94svh); }

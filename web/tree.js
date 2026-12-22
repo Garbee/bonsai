@@ -7,7 +7,7 @@ const database = !localPreview && openTreeDatabase().catch(warnStorage);
 let shared, currentTree;
 const view = createTreeView(
   document.querySelector("main .bonsai"), get("flowers"), get("view-3d"), get("rotation"),
-  get("leaves"), params.get("view"), updateUrl,
+  get("leaves"), params.get("view"), updateUrl, createScenery(get("scenery"), get("landscape")),
 );
 const reader = createReader(view);
 const plant = get("plant");
