@@ -43,8 +43,11 @@ CLI. Track runtime and socket fixes with Axum upgrades.
 
 ## Decision Outcome
 
-Propose Tokio with the `macros`, `net` and `rt` features. Only the `serve`
-command starts the runtime.
+Propose Tokio with the `macros`, `net`, `rt`, `sync` and `time` features.
+The server uses broadcast notifications and a timeout to wake waiting
+readers after a message commits. Axum and Hyper already enable both
+additional features in the locked build. Only the `serve` command
+starts the runtime.
 
 ### Confirmation
 

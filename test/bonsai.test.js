@@ -161,7 +161,7 @@ test("upgrading a garden preserves saved seeds and message order", () => {
   assert.deepEqual(loadGarden(), upgraded);
 });
 
-test("shared trees remember only a bookmark and the last seen flower count", () => {
+test("localStorage keeps only a bookmark and the last seen flower count for shared trees", () => {
   const { loadGarden, rememberTree, saveGarden } = preview();
   const garden = loadGarden();
   assert.equal(garden.trees.length, 0);
@@ -198,4 +198,28 @@ test("upgrading private messages keeps their local rollover separate from the sh
   saveGarden(garden);
   assert.deepEqual(loadGarden(), garden);
   assert.equal(loadGarden().trees[0].messages[0].text, "Private");
+});
+
+test("the offline collection includes synced rollovers and keeps private copies in place", () => {
+  const { loadGarden, rememberTree, includeSavedTrees } = preview();
+  const garden = loadGarden();
+  const privateTree = { title: "Thanks", number: 1, messages: [{ text: "Private" }], next: 1 };
+  garden.trees.push(privateTree, { ...privateTree, number: 2, messages: [] });
+  const first = { id: "one", title: "Thanks", number: 1, limit: 1, messages: [] };
+  rememberTree(garden, first);
+  const synced = [
+    { ...first, messages: [{ text: "Shared" }] },
+    { ...first, number: 2 },
+    { ...first, id: "two" },
+  ];
+  includeSavedTrees(garden, synced);
+  includeSavedTrees(garden, synced);
+  assert.equal(garden.current, 2);
+  assert.equal(garden.trees.length, 5);
+  assert.equal(garden.trees[0], privateTree);
+  assert.equal(garden.trees[privateTree.next].number, 2);
+  assert.equal(garden.trees[2].count, 1);
+  assert.equal(garden.trees[2].messages, undefined);
+  assert.equal(garden.trees[3].number, 2);
+  assert.equal(garden.trees[4].id, "two");
 });

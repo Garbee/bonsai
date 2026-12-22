@@ -13,6 +13,7 @@
   <script defer src="model.js"></script>
   <script defer src="view.js"></script>
   <script defer src="garden.js"></script>
+  <script defer src="sync.js"></script>
   <script defer src="tree.js"></script>
 </head>
 <body>
@@ -80,7 +81,7 @@
       </button>
       <button class="primary" id="next" hidden>View next tree <span aria-hidden="true">→</span></button>
       <p id="hint" role="status"></p>
-      <p id="storage-warning" role="alert" hidden>This browser can’t save your tree list.</p>
+      <p id="storage-warning" role="alert" hidden>This browser couldn’t save everything for offline use.</p>
     </div>
   </main>
 
@@ -88,7 +89,7 @@
     <button class="close" aria-label="Close">×</button>
     <h2 id="collection-title">My trees</h2>
     <div id="trees"></div>
-    <p class="note">This list stays in your browser. Anyone with a shared link can read that tree’s messages.</p>
+    <p class="note">This browser saves trees and messages for offline reading. Anyone with a shared link can read that tree’s messages.</p>
   </dialog>
 
   <dialog id="plant" aria-labelledby="plant-title">

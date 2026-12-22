@@ -7,6 +7,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 
 const binary = resolve(process.env.CARGO_TARGET_DIR || "target", "debug", "server");
 
@@ -131,6 +132,12 @@ test("a standalone binary serves every web asset from an otherwise empty directo
   }
   const home = await fetch(`${base}/?tree=${"a".repeat(32)}`);
   assert.equal(await home.text(), readFileSync(new URL("index.html", web), "utf8"));
+  const manifest = await fetch(`${base}/assets.js`);
+  assert.equal(manifest.headers.get("content-type"), "text/javascript");
+  const { assets, cacheName } = runInNewContext(`${await manifest.text()}\n({ assets, cacheName })`);
+  assert.match(cacheName, /^bonsai-assets-[0-9a-f]{64}$/);
+  assert.deepEqual([...assets].sort(), readdirSync(web)
+    .filter(file => !file.startsWith(".") && file !== "sw.js").map(file => "/" + file).sort());
   const head = await fetch(`${base}/landscape.webp`, { method: "HEAD" });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("content-type"), "image/webp");
@@ -159,6 +166,7 @@ test("the CLI can create a tree with public creation disabled", async t => {
   const base = await serve(t, env);
   const missing = await fetch(`${base}/api/trees/${"0".repeat(32)}`);
   assert.equal(missing.status, 404);
+  assert.equal((await fetch(`${base}/api/trees/${"0".repeat(32)}/sync/1`)).status, 404);
   assert.equal((await postMessage(base, "0".repeat(32), "a".repeat(40))).status, 403);
   assert.equal(existsSync(env.BONSAI_DATABASE_PATH), false);
   const [link, keyLine] = execFileSync(binary, ["create-tree", "  Thank you  "], { env, encoding: "utf8" }).trim().split("\n");
@@ -440,6 +448,7 @@ test("old forms stay read-only until the operator issues a key", async t => {
   const before = await read();
   assert.equal(before.writable, false);
   assert.deepEqual(before.messages, []);
+  assert.deepEqual(await (await fetch(`${base}/api/trees/${id}/sync/1`)).json(), [before]);
   assert.equal((await postMessage(base, id, "f".repeat(40))).status, 403);
   execFileSync(binary, [], { env });
   assert.deepEqual(await read(), before);
@@ -469,4 +478,62 @@ test("concurrent posts fill each tree exactly once and keep the form key", async
     saved.push(...tree.messages.map(message => message.text));
   }
   assert.deepEqual(saved.sort(), texts);
+});
+
+test("sync distributes only committed flowers for the requested link, including rollover", async t => {
+  const base = await serve(t, { ...environment(t), BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  async function plant() {
+    const response = await create(base, "Team", 2, { background: "noel", holder: "frost" });
+    const id = new URL(response.headers.get("location"), base).searchParams.get("tree");
+    return { id, key: (await response.json()).accessKey };
+  }
+  const { id, key } = await plant();
+  const other = await plant();
+  const url = `${base}/api/trees/${id}`;
+  for (const path of ["/sync/0", "/sync/2"]) {
+    assert.equal((await fetch(url + path)).status, 404);
+  }
+  const first = await postMessage(base, id, key, { text: "First", position: 2, number: 3 });
+  const page = await fetch(url + "/sync/1");
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await page.json(), [await first.json()]);
+  const tag = page.headers.get("etag");
+  assert.ok(tag);
+  const waiting = fetch(url + "/sync/1", {
+    headers: { "If-None-Match": tag }, signal: AbortSignal.timeout(5000),
+  });
+  assert.equal((await postMessage(base, other.id, other.key, { text: "Unrelated" })).status, 201);
+  assert.equal((await postMessage(base, id, other.key, { text: "Rejected" })).status, 403);
+  const final = await postMessage(base, id, key, { text: "Second", sender: "Sam" });
+  const update = await waiting;
+  assert.equal(update.status, 200);
+  assert.notEqual(update.headers.get("etag"), tag);
+  const next = await (await fetch(url + "/2")).json();
+  const batch = await update.json();
+  assert.deepEqual(batch, [await final.json(), next]);
+  assert.deepEqual(batch[0].messages.map(m => m.text), ["First", "Second"]);
+  assert.equal(batch[1].number, 2);
+  assert.equal(batch[1].holder, "frost");
+  assert.deepEqual(batch[1].messages, []);
+  assert.ok(!JSON.stringify(batch).includes(key));
+  assert.deepEqual(await (await fetch(url + "/sync/2")).json(), [next]);
+});
+
+test("sync bounds history pages and lets a returning reader catch up in order", async t => {
+  const base = await serve(t, { ...environment(t), BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  const created = await create(base, "Team", 1);
+  const id = new URL(created.headers.get("location"), base).searchParams.get("tree");
+  const { accessKey } = await created.json();
+  const url = `${base}/api/trees/${id}/sync/`;
+  const tag = (await fetch(url + 1)).headers.get("etag");
+  const expected = [];
+  for (let i = 1; i <= 17; i++) {
+    expected.push(await (await postMessage(base, id, accessKey, { text: "Flower " + i })).json());
+  }
+  const first = await fetch(url + 1, { headers: { "If-None-Match": tag }, signal: AbortSignal.timeout(5000) });
+  assert.deepEqual(await first.json(), expected.slice(0, 16));
+  const second = await (await fetch(url + 16)).json();
+  assert.deepEqual(second.slice(0, -1), expected.slice(15));
+  assert.equal(second.at(-1).number, 18);
+  assert.deepEqual(second.at(-1).messages, []);
 });

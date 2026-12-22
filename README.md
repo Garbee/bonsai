@@ -48,12 +48,26 @@ keep their original appearance.
 Share the public link with readers. Send the key separately to contributors.
 Choose **Leave a message** and enter the key each time you add a flower.
 Anyone with the link can select the flower to read the message and sender
-name. Refresh to see messages from other people.
+name. The server chooses the tree and flower position for each message.
+New messages appear automatically while the link is open. If a tree fills
+up, you can keep reading it and choose **View next tree** when ready.
 
-**My trees** remembers links in this browser. Messages from older versions
-stay in read-only private copies in that browser. Opening
-[the offline preview](web/index.html) directly still uses local storage
-and a sample tree without a key.
+## Read trees offline
+
+Open a link online once over HTTPS or on localhost (including `127.0.0.1`).
+The browser downloads the app, backgrounds and numbered trees for that link.
+Once saved, you can reopen the link or use **My trees** in the same browser
+to read messages, change trees and use both 2D and 3D offline.
+
+The app shows saved trees immediately and checks for updates when it
+reconnects. Creating shared trees and posting messages require a connection.
+The browser keeps copies of messages and sender names in IndexedDB. It
+doesn’t save access keys. Clearing site data removes the offline copies.
+
+If you used an older version, reopen bookmarked links online to download
+their messages. Earlier browser-only messages stay in read-only private
+copies. Opening [the file preview](web/index.html) directly still uses
+local storage and a sample tree without a key.
 
 ## Replace one tree’s access key
 

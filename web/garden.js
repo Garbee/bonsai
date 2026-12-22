@@ -51,10 +51,25 @@ function loadGarden(onError, localPreview = false) {
   return garden;
 }
 
-function rememberTree(garden, { id, title, limit, number, messages }) {
-  const index = garden.trees.findIndex(tree => tree.id === id && tree.number === number);
+function bookmark({ id, title, limit, number, messages }) {
+  return { id, title, limit, number, count: messages.length };
+}
+
+function rememberTree(garden, tree) {
+  const index = garden.trees.findIndex(t => t.id === tree.id && t.number === tree.number);
   garden.current = index === -1 ? garden.trees.length : index;
-  garden.trees[garden.current] = { id, title, limit, number, count: messages.length };
+  garden.trees[garden.current] = bookmark(tree);
+}
+
+// Include rollovers and trees synced in other tabs without changing the
+// current selection or the indices that link older private copies.
+function includeSavedTrees(garden, snapshots) {
+  const key = tree => tree.id + "/" + tree.number;
+  const indices = new Map(garden.trees.map((tree, i) => [key(tree), i]));
+  for (const tree of snapshots) {
+    const index = indices.get(key(tree)) ?? garden.trees.length;
+    garden.trees[index] = bookmark(tree);
+  }
 }
 
 function addLocalMessage(garden, message) {

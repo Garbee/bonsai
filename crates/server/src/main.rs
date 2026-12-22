@@ -4,7 +4,7 @@ mod messages;
 
 use std::{env, fs, path::Path, path::PathBuf, process::ExitCode};
 
-use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension, TransactionBehavior};
+use rusqlite::{Connection, MAIN_DB, OpenFlags, TransactionBehavior};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
@@ -180,30 +180,19 @@ fn issue_tree_key(db: &Connection, public_id: &str) -> Result<String, Error> {
 }
 
 fn read_tree(path: &Path, id: &str, number: u32) -> Result<Option<String>, Error> {
+    Ok(read_trees(path, id, number, 1)?.pop())
+}
+
+fn read_trees(path: &Path, id: &str, first: u32, limit: u32) -> Result<Vec<String>, Error> {
     // A public link lookup must not initialize or upgrade the database.
     if !path.try_exists()? {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     if !db.table_exists(None, "forms")? {
-        return Ok(None);
+        return Ok(Vec::new());
     }
-    if db.table_exists(None, "form_keys")? {
-        return Ok(messages::snapshot(&db, id, number).optional()?);
-    }
-    // A pre-key database has no shared messages and may still have a starter table.
-    let tree = db
-        .query_row(
-            "SELECT json_object('id', public_id, 'title', title, 'seed', seed, 'limit', flower_limit,
-                                'number', number, 'background', ?3, 'holder', ?4,
-                                'messages', json_array(), 'writable', json('false'))
-             FROM forms JOIN trees ON forms.id = trees.form_id
-             WHERE public_id = ?1 AND number = ?2",
-            (id, number, DEFAULT_BACKGROUND, DEFAULT_HOLDER),
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(tree)
+    Ok(messages::snapshots(&db, id, first, limit)?)
 }
 
 fn writable_database(path: &Path, flags: OpenFlags) -> Result<Connection, Error> {

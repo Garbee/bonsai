@@ -32,6 +32,7 @@ and keys for other public IDs keep working.
 | --- | --- |
 | `GET /api/trees/{id}` | Public first tree, including ordered messages and sender names |
 | `GET /api/trees/{id}/{number}` | Public numbered tree, starting at 1 |
+| `GET /api/trees/{id}/sync/{first}` | Up to 16 public trees in order, starting at the requested number |
 | `POST /api/trees/{id}/messages` | Requires `Authorization: Bearer <key>`. Returns the updated tree with HTTP 201 |
 
 Send a JSON object with a nonblank `text` and an optional `sender`.
@@ -41,6 +42,28 @@ compares the supplied key’s hash with the form’s hash in the same write
 transaction as the insert. Missing, wrong or revoked keys return HTTP 403.
 Reading a tree never returns a key or hash. The public `writable` flag
 indicates whether the form has a key.
+
+## Message delivery and offline reading
+
+The [browser][sync] follows one public link at a time. A sync response
+contains a JSON array of complete tree snapshots in tree number order.
+Each message array follows SQLite flower position order. To catch up, use
+the last number returned as the start of the next page. This overlap also
+captures any flowers added to that tree during the request.
+
+Once the page contains one tree, send its `ETag` in `If-None-Match` on the
+same URL. The server immediately returns a changed page. If unchanged, it
+waits up to 25 seconds for a commit on that link and rechecks SQLite.
+It returns the new page or HTTP 304 if unchanged. A rollover includes both
+the completed tree and its successor. Clients keep the selected tree in
+view while receiving updates.
+
+IndexedDB stores public snapshots by public ID and tree number, including
+the seed, appearance, flower limit and ordered messages. After a disconnect
+the browser resumes from the first unfinished tree or gap. An older
+snapshot cannot overwrite one with more flowers. The [service worker][worker]
+caches the embedded app files for offline navigation. API requests bypass
+the worker cache. Access keys and unsent messages stay out of the database.
 
 ## One form, many trees
 
@@ -131,8 +154,8 @@ appearance checks and preserves each form’s saved choices.
 Forms without a key remain readable and need a key from
 `rotate-tree-key` before accepting shared messages.
 Existing browser-only messages stay in local private copies under
-**My trees**. The browser stores just a bookmark and last seen count for
-each shared tree it opens.
+**My trees**. Older bookmarks in local storage keep their last seen count.
+Opening a bookmark online downloads its snapshots into IndexedDB.
 
 [schema]: ../crates/server/sql/schema.sql
 [trees]: ../crates/server/sql/trees.sql
@@ -141,4 +164,6 @@ each shared tree it opens.
 [messages]: ../crates/server/src/messages.rs
 [server]: ../crates/server/src/main.rs
 [submit]: ../crates/server/sql/submit_feedback.sql
+[sync]: ../web/sync.js
 [tests]: ../crates/server/tests/schema.rs
+[worker]: ../web/sw.js
