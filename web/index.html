@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf7ed">
+  <title>Gratitude Tree · Bonsai</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="bonsai.js"></script>
+  <script defer src="draw.js"></script>
+  <script defer src="garden.js"></script>
+  <script defer src="tree.js"></script>
+</head>
+<body>
+  <div class="scene" aria-hidden="true">
+    <div class="sun"></div>
+    <svg class="birds" viewBox="0 0 150 92" fill="currentColor">
+      <path d="M4 35q12-1 19 7 9-7 19-5-12 2-19 9Q16 38 4 35Zm42-13q11-4 17 1 4-8 15-10-9 5-14 14-7-5-18-5Zm-7 43q7-3 13 1 6-6 11-6-7 4-10 9-7-4-14-4Zm57-23q9 0 13 5 3-4 11-4-7 2-11 7-4-5-13-8Z"/>
+    </svg>
+  </div>
+
+  <header>
+    <div class="brand"><img src="mark.svg" alt="" width="48" height="42">Bonsai</div>
+    <nav aria-label="Tree controls">
+      <button id="my-trees" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3 10 5-10 5L2 8Zm-9 9 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/>
+        </svg>
+        My trees
+      </button>
+      <button class="outline" id="new-tree" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New tree
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="heading">
+      <h1 id="title">Gratitude Tree</h1>
+      <p class="progress" role="status">
+        <img src="flower.svg" width="23" height="23" alt="">
+        <span id="count">0 of 25 flowers</span>
+      </p>
+    </div>
+
+    <div class="tree">
+      <canvas class="bonsai" width="2000" height="1600" role="img"
+              aria-label="Bonsai with a twisting trunk and green foliage in a teal ceramic pot."></canvas>
+      <div id="flowers"></div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="write" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 16C3 8 11 3 21 2c-.4 4-1.3 7-3 9h-4l2 1.8C13 16 10 17 6 17m-4 5Q7 13 14 8"/>
+        </svg>
+        Leave a message
+      </button>
+      <button class="primary" id="next" hidden>View next tree <span aria-hidden="true">→</span></button>
+      <p id="hint">Each message adds a flower to this tree.</p>
+      <p id="storage-warning" role="alert" hidden>Storage unavailable. Changes will be lost on reload.</p>
+    </div>
+  </main>
+
+  <dialog id="collection" aria-labelledby="collection-title">
+    <button class="close" aria-label="Close">×</button>
+    <h2 id="collection-title">My trees</h2>
+    <div id="trees"></div>
+    <p class="note">Trees and messages are saved in this browser.</p>
+  </dialog>
+
+  <dialog id="plant" aria-labelledby="plant-title">
+    <button class="close" aria-label="Close">×</button>
+    <h2 id="plant-title">New tree</h2>
+    <form>
+      <label>Tree name
+        <input name="title" required maxlength="32" pattern=".*\S.*" placeholder="Gratitude Tree" autofocus>
+      </label>
+      <label>Flower limit
+        <input name="limit" type="number" min="1" max="25" value="25" required>
+      </label>
+      <p class="note">When this tree fills up, a new one will start automatically.</p>
+      <button class="primary">Create tree</button>
+    </form>
+  </dialog>
+
+  <dialog id="compose" aria-labelledby="compose-title">
+    <button class="close" aria-label="Close">×</button>
+    <h2 id="compose-title">Leave a message</h2>
+    <form>
+      <label>Message
+        <textarea name="message" rows="4" placeholder="What are you grateful for?" required maxlength="1000" autofocus></textarea>
+      </label>
+      <label>Your name <span>(optional)</span>
+        <input name="sender" maxlength="60" placeholder="Anonymous">
+      </label>
+      <p class="note">Saved in this browser only.</p>
+      <button class="primary">Add flower</button>
+    </form>
+  </dialog>
+
+  <dialog id="read" aria-labelledby="read-title">
+    <button class="close" aria-label="Close">×</button>
+    <img src="flower.svg" width="48" height="48" alt="">
+    <h2 id="read-title"></h2>
+    <p id="message"></p>
+  </dialog>
+</body>
+</html>

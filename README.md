@@ -1,8 +1,26 @@
 # Bonsai
 
-Bonsai is a planned web service that turns meaningful feedback into a flowering
-bonsai tree. Each message submitted through a web form adds one flower to the
-tree. The tree’s web page will offer both **2D and 3D views**.
+Bonsai turns meaningful feedback into a flowering bonsai tree. Each
+message adds one flower. The 2D view is available as a local preview.
+A shared web service and 3D view are planned.
+
+## Try the 2D tree
+
+Run `pnpm dev` with Python 3 available, then open
+[the preview](http://127.0.0.1:5173/). You can also open
+[`web/index.html`](web/index.html) directly in a browser.
+
+The first tree starts with zero flowers. Choose **Leave a message** to
+add the first bloom, then select the flower to read it. Use **New tree**
+to choose a name and flower limit, and **My trees** to revisit earlier trees.
+The preview stores trees and messages in this browser's local storage.
+It runs independently of the SQLite server.
+
+Each tree gets a random 32-bit seed at creation. The [generator](web/bonsai.js)
+uses that seed to build the branches and choose 25 flowering spots among
+the leaves. The first message always uses the first spot, the second uses
+the second spot, and so on. Adding a message or resizing the window leaves
+earlier flowers in place. Older trees get their seed on the first visit.
 
 ## Who is the feedback for?
 
@@ -40,6 +58,7 @@ The `server` binary creates or opens `data/bonsai.sqlite`, ensures the
 messages. Set `BONSAI_DATABASE_PATH` to choose a different file on persistent
 storage. Relative paths use the process's working directory.
 
-Use `pnpm run lint` and `pnpm test` to check the server. Add Rust dependencies
+Use `pnpm run lint` to check the server. Run `pnpm test` for the server,
+tree generation and browser storage tests. Add Rust dependencies
 with `pnpm --dir crates/server add crate:<name>` after following the
 [dependency review process](doc/ddr/README.md).

@@ -1,0 +1,109 @@
+const get = id => document.getElementById(id);
+const warnStorage = () => { get("storage-warning").hidden = false; };
+const garden = loadGarden(warnStorage);
+const canvas = document.querySelector(".bonsai");
+let drawing;
+const plant = get("plant");
+const compose = get("compose");
+const collection = get("collection");
+
+function nameOf(tree) {
+  return tree.number === 1 ? tree.title : `${tree.title} · ${tree.number}`;
+}
+
+function showTree(index) {
+  garden.current = index;
+  const tree = garden.trees[index];
+  if (drawing?.seed !== tree.seed) {
+    drawing = generateBonsai(tree.seed);
+    drawBonsai(canvas, drawing);
+  }
+  const count = tree.messages.length;
+  const full = count === tree.limit;
+  document.title = `${nameOf(tree)} · Bonsai`;
+  get("title").textContent = nameOf(tree);
+  get("count").textContent = `${count} of ${tree.limit} ${tree.limit === 1 ? "flower" : "flowers"}`;
+  get("write").hidden = full;
+  get("next").hidden = !full;
+  get("hint").textContent = full ? "This tree is full. Select a flower to read its message."
+    : count ? "Select a flower to read its message."
+    : "Each message adds a flower to this tree.";
+  get("flowers").replaceChildren(...tree.messages.map(flower));
+}
+
+function flower({ text, sender }, index) {
+  const { x, y } = drawing.flowers[index];
+  const button = document.createElement("button");
+  button.className = "flower";
+  button.style.left = x / 1000 * 100 + "%";
+  button.style.top = y / 800 * 100 + "%";
+  button.setAttribute("aria-label", `Read message ${index + 1} from ${sender}`);
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = () => {
+    get("read-title").textContent = `From ${sender}`;
+    get("message").textContent = text;
+    get("read").showModal();
+  };
+  return button;
+}
+
+for (const close of document.querySelectorAll(".close")) {
+  close.onclick = () => close.closest("dialog").close();
+}
+
+get("my-trees").onclick = () => {
+  const list = get("trees");
+  list.replaceChildren();
+  garden.trees.forEach((tree, index) => {
+    const button = document.createElement("button");
+    button.textContent = nameOf(tree);
+    const count = document.createElement("span");
+    count.textContent = `${tree.messages.length} / ${tree.limit}`;
+    button.append(count);
+    if (index === garden.current) button.setAttribute("aria-current", "true");
+    button.onclick = () => {
+      collection.close();
+      showTree(index);
+      saveGarden(garden, warnStorage);
+    };
+    list.prepend(button);
+  });
+  collection.showModal();
+};
+
+get("new-tree").onclick = () => plant.showModal();
+plant.querySelector("form").onsubmit = event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const { title, limit } = form.elements;
+  garden.trees.push(newTree(title.value.trim(), limit.valueAsNumber));
+  plant.close();
+  form.reset();
+  showTree(garden.trees.length - 1);
+  saveGarden(garden, warnStorage);
+};
+
+get("write").onclick = () => compose.showModal();
+const message = compose.querySelector("textarea");
+message.oninput = () => message.setCustomValidity(message.value.trim() ? "" : "Enter a message.");
+compose.querySelector("form").onsubmit = event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const tree = garden.trees[garden.current];
+  const sender = form.elements.sender.value.trim() || "Anonymous";
+  addMessage(garden, { text: message.value.trim(), sender });
+  compose.close();
+  form.reset();
+  saveGarden(garden, warnStorage);
+  showTree(garden.current);
+  get("flowers").lastElementChild.classList.add("bloom");
+  if (tree.next !== undefined) get("next").focus();
+};
+
+get("next").onclick = () => {
+  showTree(garden.trees[garden.current].next);
+  saveGarden(garden, warnStorage);
+  get("write").focus();
+};
+
+showTree(garden.current);

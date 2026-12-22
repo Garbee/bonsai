@@ -9,11 +9,17 @@ still uses the original two-column table. Run `pnpm test` to try the
 | Table | One row represents | Identity |
 | --- | --- | --- |
 | `forms` | A feedback form, its intended recipient and its default flower limit | A stable `public_id` for sharing |
-| `trees` | One tree in the form's history, with its own limit and freeze time | A form and a tree number, starting at 1 |
+| `trees` | One tree in the form's history, with its own seed, limit and freeze time | A form and a tree number, starting at 1 |
 | `feedback` | One message and its flower, with an optional sender name | A tree and a position, starting at 1 |
 
 Each table also has an integer primary key for internal references.
 Timestamps default to UTC. A form starts with one empty tree.
+
+Each tree gets a random unsigned 32-bit `seed` when it is created, including
+on rollover. The seed stays fixed for the tree's lifetime. Read it from
+`growing_trees` even when the tree is empty. The 2D renderer uses the seed
+to draw the branches and places each message at index `position - 1` in
+the resulting list of flower locations.
 
 | Recipient mode | `forms.fixed_recipient` | `feedback.recipient_name` |
 | --- | --- | --- |
@@ -53,7 +59,7 @@ Message 11 lands at position 1 on tree 2. Reading a past tree always uses its
 own number.
 
 ```sql
-SELECT position, message, sender_name, recipient_name, submitted_at
+SELECT seed, position, message, sender_name, recipient_name, submitted_at
 FROM flowers
 WHERE public_id = :public_id AND tree_number = :tree_number
 ORDER BY position;

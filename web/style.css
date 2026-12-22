@@ -1,0 +1,333 @@
+:root {
+  --pine: #193f34;
+  --muted: #516257;
+  --paper: #fbf8ef;
+  --line: #d7dacb;
+  --serif: Georgia, "Times New Roman", serif;
+  font: 16px/1.5 "Avenir Next", system-ui, sans-serif;
+  color: var(--pine);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none; }
+body, p, h1, h2 { margin: 0; }
+body { position: relative; isolation: isolate; }
+button, input, textarea { font: inherit; color: inherit; }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-weight: 600;
+  border-radius: 100px;
+  transition: background .2s, transform .2s, box-shadow .2s;
+}
+button:focus-visible, input:focus, textarea:focus {
+  outline: 3px solid #a26a32;
+  outline-offset: 4px;
+}
+button svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(landscape.webp) center / 100% 100% no-repeat;
+  filter: saturate(.8);
+  mask-image: linear-gradient(to bottom, #0004, black 46%, black 68%, #0003 99%);
+}
+.sun {
+  position: absolute;
+  top: 24%;
+  right: 17%;
+  width: min(10vw, 16vh);
+  aspect-ratio: 1;
+  background: linear-gradient(#f4aa71, #fbd594 87%);
+  border-radius: 50%;
+  opacity: .6;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(black 30%, transparent);
+}
+.birds {
+  position: absolute;
+  width: min(12vw, 21vh);
+  left: 17%;
+  top: 28%;
+  color: #666d55;
+  opacity: .79;
+}
+
+header {
+  position: absolute;
+  top: clamp(20px, 3.5vh, 44px);
+  left: 4.5%;
+  right: 4.5%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.brand, nav {
+  display: flex;
+  align-items: center;
+}
+.brand {
+  font: 500 35px/1 var(--serif);
+  letter-spacing: -.045em;
+  gap: 10px;
+}
+nav { gap: 28px; }
+nav button { font-size: 15px; min-height: 44px; }
+nav button:hover { color: #397457; }
+.outline {
+  border: 1px solid #6a8172;
+  padding: 0 20px 0 16px;
+  gap: 7px;
+}
+.outline:hover { background: #e9edde; }
+
+main {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  gap: 26px;
+  padding: max(80px, 9.5svh) 0 max(32px, 5svh);
+}
+h1, h2 {
+  font: 400 clamp(44px, 6.9svh, 80px)/1.1 var(--serif);
+  letter-spacing: -.04em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.heading { max-width: min(92vw, 1040px); }
+.progress {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  font-weight: 500;
+  font-size: 17px;
+  color: #425c4c;
+}
+.progress::before, .progress::after {
+  content: "";
+  width: 64px;
+  margin-inline: 7px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c5aa76);
+}
+.progress::after { transform: scaleX(-1); }
+
+.tree {
+  position: relative;
+  width: min(78vw, 69svh, 900px);
+}
+.tree::before, .tree::after {
+  content: "";
+  position: absolute;
+  bottom: -3%;
+  left: 2%;
+  width: 96%;
+  height: 9%;
+  background: radial-gradient(ellipse, #57472552, #7b664637 40%, transparent 71%);
+  filter: blur(2px);
+}
+.tree::after {
+  bottom: .4%;
+  left: 22%;
+  width: 56%;
+  height: 3%;
+  background: radial-gradient(ellipse, #392e1c59 25%, transparent 69%);
+  z-index: -1;
+}
+.bonsai {
+  display: block;
+  position: relative;
+  height: auto;
+  width: 100%;
+}
+.flower {
+  position: absolute;
+  translate: -50% -50%;
+  width: 7.5%;
+  min-width: 24px;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 2px 1px #542e2477);
+  transition: scale .2s;
+}
+.flower::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  background: url(flower.svg) center / contain no-repeat;
+}
+.flower:nth-child(even)::before { rotate: 24deg; filter: hue-rotate(-10deg); }
+.flower:nth-child(3n)::before { rotate: -14deg; scale: .86; }
+.flower:nth-child(5n)::before { filter: brightness(1.09); }
+.flower:hover, .flower:focus-visible { scale: 1.23; z-index: 1; }
+.flower:focus-visible { outline-color: white; }
+@keyframes bloom {
+  from { scale: .1; rotate: -35deg; }
+  70% { scale: 1.2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bloom { animation: bloom .6s ease-out; }
+}
+.actions { margin-top: 6px; }
+.primary {
+  min-height: 56px;
+  padding: 0 31px;
+  gap: 12px;
+  font-size: 17px;
+  color: #fffdf3;
+  background: #1d4c3a;
+  box-shadow: 0 4px 9px #203c271f, inset 0 1px 0 #ffffff24;
+}
+.primary:hover {
+  background: #276148;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 13px #203c2729;
+}
+.primary:active { transform: translateY(0); }
+.primary svg { width: 23px; height: 23px; }
+#hint, .note, #storage-warning {
+  color: var(--muted);
+  font-size: 15px;
+  margin-top: 15px;
+  padding-inline: 12px;
+}
+#storage-warning { color: #933628; }
+
+dialog {
+  border: 1px solid #b5b49c;
+  border-radius: 26px;
+  background: var(--paper);
+  padding: 36px;
+  color: var(--pine);
+  box-shadow: 0 16px 70px #193f3438;
+  width: min(440px, 92vw);
+  max-height: 90svh;
+}
+dialog::backdrop { background: #142f28a3; backdrop-filter: blur(4px); }
+.close {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  width: 38px;
+  height: 38px;
+  font: 26px/1 system-ui, sans-serif;
+}
+.close:hover, #trees button:hover { background: #e9edde; }
+h2 { font-size: 36px; margin-bottom: 25px; }
+form label { display: block; font-weight: 600; margin-top: 16px; }
+label span { font-weight: 400; color: var(--muted); }
+input, textarea {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px 14px;
+  font-weight: 400;
+  border: 1px solid #aeb8a8;
+  border-radius: 12px;
+  resize: vertical;
+  background: #fffdf8;
+}
+dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
+.note { font-size: 14px; padding: 0; }
+#trees button {
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  gap: 12px;
+  border-radius: 12px;
+  justify-content: start;
+  overflow-wrap: anywhere;
+}
+#trees button[aria-current] { background: #e2ead9; }
+#trees button span { margin-left: auto; white-space: nowrap; font-weight: 400; }
+#read { text-align: center; overflow-wrap: anywhere; }
+#read h2 { margin-block: 8px 20px; }
+#message { white-space: pre-wrap; }
+
+@media (max-aspect-ratio: 1/1) {
+  .scene::before {
+    inset: 22% 0 8%;
+    background-size: 110% 100%;
+    mask-image: linear-gradient(transparent, black 38%, black 71%, transparent);
+  }
+  .tree { width: min(92vw, 69svh); }
+  main { justify-content: space-evenly; }
+  .sun { top: 29%; right: 10%; width: 16vw; }
+  .birds { top: 32%; left: 9%; width: 17vw; }
+}
+@media (max-width: 700px) {
+  .brand { font-size: 27px; gap: 6px; }
+  .brand img { width: 35px; height: auto; }
+  nav { gap: 15px; }
+  nav button { font-size: 14px; min-height: 40px; }
+  #my-trees svg { display: none; }
+  .outline { padding: 0 12px 0 9px; gap: 3px; }
+  .outline svg { width: 18px; }
+  h1 { font-size: clamp(37px, 10.8vw, 56px); }
+  .progress { font-size: 16px; margin-top: 10px; }
+  .progress::before, .progress::after { width: 40px; }
+  .primary { min-height: 52px; font-size: 16px; }
+  #hint { font-size: 14px; margin-top: 14px; }
+  dialog { padding: 34px 24px 28px; }
+  h2 { font-size: 31px; }
+}
+@media (max-width: 365px) {
+  .brand { font-size: 23px; }
+  .brand img { width: 29px; }
+  nav { gap: 10px; }
+  nav button { font-size: 13px; }
+}
+@media (max-height: 840px) and (min-width: 701px) {
+  main { padding-block: max(70px, 9.5svh) 3.4svh; gap: 20px; }
+  .progress { margin-top: 9px; }
+  .primary { min-height: 51px; }
+  #hint { margin-top: 12px; }
+}
+@media (max-height: 600px) and (min-width: 550px) {
+  header { top: 12px; }
+  main {
+    display: grid;
+    grid-template-columns: 44% 56%;
+    grid-template-rows: 1fr 1fr;
+    justify-items: center;
+    padding: 70px 3vw 12px;
+    gap: 0;
+  }
+  .tree {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    width: min(50vw, max(294px, 93svh));
+  }
+  .heading { align-self: end; padding-bottom: 12px; }
+  h1 { font-size: min(5.2vw, 50px); }
+  .progress::before, .progress::after, .birds, .sun { display: none; }
+  .actions { align-self: start; }
+  .scene::before { opacity: .5; }
+}

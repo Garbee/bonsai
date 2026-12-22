@@ -81,6 +81,26 @@ fn recipients_belong_to_the_form_or_to_each_message() -> Result<()> {
 }
 
 #[test]
+fn the_seed_belongs_to_the_tree_even_before_the_first_message() -> Result<()> {
+    let db = database()?;
+    db.execute_batch(
+        "INSERT INTO forms (public_id, title, recipient_mode, default_flower_limit)
+         VALUES ('notes', 'Notes', 'open', 1);",
+    )?;
+    let seed: u32 = db.query_row("SELECT seed FROM growing_trees", [], |row| row.get(0))?;
+    rejected(db.execute("UPDATE trees SET seed = 4294967295 - seed", []));
+    submit(&db, "notes", "Thanks!", Some("Pat"))?;
+    let saved: u32 = db.query_row("SELECT seed FROM flowers", [], |row| row.get(0))?;
+    assert_eq!(saved, seed);
+    let _: u32 = db.query_row(
+        "SELECT seed FROM growing_trees WHERE number = 2",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(())
+}
+
+#[test]
 fn direct_writes_cannot_skip_positions_or_rewrite_history() -> Result<()> {
     let db = database()?;
     db.execute_batch(

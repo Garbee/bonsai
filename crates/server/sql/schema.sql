@@ -19,6 +19,7 @@ CREATE TABLE trees (
     id INTEGER PRIMARY KEY,
     form_id INTEGER NOT NULL REFERENCES forms(id),
     number INTEGER NOT NULL CHECK (number >= 1),
+    seed INTEGER NOT NULL DEFAULT (random() & 4294967295) CHECK (seed BETWEEN 0 AND 4294967295),
     flower_limit INTEGER NOT NULL CHECK (flower_limit BETWEEN 1 AND 25),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     frozen_at TEXT,
@@ -40,13 +41,13 @@ CREATE TABLE feedback (
 ) STRICT;
 
 CREATE VIEW growing_trees AS
-SELECT t.id AS tree_id, t.form_id, t.number, t.flower_limit, f.public_id, f.recipient_mode,
+SELECT t.id AS tree_id, t.form_id, t.number, t.seed, t.flower_limit, f.public_id, f.recipient_mode,
        (SELECT count(*) + 1 FROM feedback WHERE tree_id = t.id) AS next_position
 FROM trees AS t JOIN forms AS f ON f.id = t.form_id
 WHERE t.frozen_at IS NULL;
 
 CREATE VIEW flowers AS
-SELECT f.public_id, t.number AS tree_number, m.position, m.message, m.sender_name,
+SELECT f.public_id, t.number AS tree_number, t.seed, m.position, m.message, m.sender_name,
        coalesce(f.fixed_recipient, m.recipient_name) AS recipient_name, m.submitted_at
 FROM feedback AS m
 JOIN trees AS t ON t.id = m.tree_id
@@ -97,7 +98,7 @@ END;
 
 CREATE TRIGGER protect_tree BEFORE UPDATE ON trees
 WHEN OLD.frozen_at IS NOT NULL
-  OR NEW.id <> OLD.id OR NEW.form_id <> OLD.form_id OR NEW.number <> OLD.number
+  OR NEW.id <> OLD.id OR NEW.form_id <> OLD.form_id OR NEW.number <> OLD.number OR NEW.seed <> OLD.seed
   OR NEW.created_at <> OLD.created_at
   OR (NEW.flower_limit <> OLD.flower_limit AND EXISTS (SELECT 1 FROM feedback WHERE tree_id = OLD.id))
   OR (NEW.frozen_at IS NOT NULL AND NOT EXISTS (
