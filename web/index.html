@@ -16,6 +16,7 @@
   <script defer src="sync.js"></script>
   <script defer src="reader.js"></script>
   <script defer src="keepsake.js"></script>
+  <script defer src="haiku.js"></script>
   <script defer src="tree.js"></script>
 </head>
 <body>
@@ -214,10 +215,17 @@
     <form method="dialog">
       <div class="message-heading">
         <label for="message-text">Message</label>
-        <span class="note" id="message-count"></span>
+        <span class="note" id="message-count"><span id="message-length"></span> <span>characters</span></span>
+        <button type="button" id="haiku" role="switch" aria-checked="false" aria-controls="haiku-counts">
+          Haiku <span class="track" aria-hidden="true"></span>
+        </button>
       </div>
-      <textarea id="message-text" name="message" rows="4" placeholder="What are you grateful for?"
-                aria-describedby="message-count key-hint" required maxlength="300" autofocus></textarea>
+      <div class="message-editor">
+        <textarea id="message-text" name="message" rows="4" placeholder="What are you grateful for?"
+                  aria-describedby="message-count key-hint" required maxlength="300" autofocus></textarea>
+        <div id="haiku-counts" hidden></div>
+      </div>
+      <p id="haiku-hint" class="note" hidden>5–7–5 · English syllable estimates</p>
       <div class="draft-actions">
         <button type="button" id="suggest">Give me a prompt</button>
         <button type="button" id="discard" hidden>Discard draft</button>

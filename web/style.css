@@ -423,9 +423,63 @@ input, textarea {
 }
 dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
 .note { font-size: 14px; padding: 0; }
-.message-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
+.message-heading { display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; container-type: inline-size; }
 .message-heading > * { margin-top: 0; }
-#message-count { font-variant-numeric: tabular-nums; }
+#message-count { font-variant-numeric: tabular-nums; margin-right: auto; }
+#haiku { min-height: 36px; font-size: 15px; }
+@container (width < 345px) {
+  #message-count span:last-child { position: absolute; clip-path: inset(50%); }
+}
+.message-editor { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+.message-editor textarea, #haiku-counts { grid-area: 1 / 1; }
+.message-editor textarea { margin-top: 0; }
+#haiku-hint { margin-top: 8px; }
+/* The hidden copy of each line wraps at the same width as the textarea.
+   Let those rows size the editor so all three targets fit on narrow screens. */
+.message-editor:has(#haiku-counts:not([hidden])) textarea, #haiku-counts {
+  --gutter: 64px;
+  line-height: 2;
+  max-height: calc(14em + 22px);
+  scrollbar-gutter: stable;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.message-editor:has(#haiku-counts:not([hidden])) textarea {
+  height: 0;
+  min-height: 100%;
+  padding-right: calc(var(--gutter) + 10px);
+}
+#haiku-counts {
+  position: relative;
+  border: 1px solid transparent;
+  padding: 10px 10px 10px 14px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+#haiku-counts div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--gutter);
+  min-height: 2em;
+}
+#haiku-counts div::before { content: attr(data-line); visibility: hidden; }
+#haiku-counts output {
+  position: sticky;
+  place-self: start end;
+  top: 4px;
+  margin-block: 4px;
+  min-width: 54px;
+  padding-inline: 6px;
+  border-radius: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  white-space: nowrap;
+}
+#haiku-counts .met { color: var(--pine); background: #e2ead9; font-weight: 600; }
+#haiku-counts .over { color: #803c32; background: #fae1d6; }
 #compose h2 { margin-bottom: 14px; }
 #key-hint { margin: 0 0 20px; }
 .draft-actions { display: flex; justify-content: space-between; gap: 8px; }
@@ -681,7 +735,7 @@ main:has(#read:not([hidden])) { justify-content: space-evenly; }
   .brand img { width: 29px; }
   nav { gap: 10px; }
   nav button { font-size: 13px; }
-  #plant form { padding-inline: 16px; }
+  #plant form, #compose { padding-inline: 16px; }
   fieldset label { font-size: 13px; }
   .details { grid-template-columns: minmax(0, 1fr) 6em; gap: 10px; }
 }

@@ -66,6 +66,20 @@ test("a draft survives reload and rollover but stays in its tab and on its own l
   assert.equal(sessionStorage.values.size, 0);
 });
 
+test("Haiku mode follows its draft and clears when switched off or discarded", () => {
+  const sessionStorage = storage();
+  const { saveDraft } = client({ sessionStorage });
+  const poem = "Soft rain\nOn the leaves";
+  saveDraft(tree, poem, "Dee", true);
+  const reloaded = client({ sessionStorage });
+  assert.equal(reloaded.loadDraft(tree).haiku, true);
+  reloaded.saveDraft(tree, poem, "Dee", false);
+  assert.deepEqual({ ...client({ sessionStorage }).loadDraft(tree) }, { text: poem, sender: "Dee" });
+  reloaded.saveDraft(tree, "", "", true);
+  assert.equal(reloaded.loadDraft(tree), null);
+  assert.equal(sessionStorage.values.size, 0);
+});
+
 test("blocked storage still allows drafts and live arrival counts", () => {
   const { loadDraft, saveDraft, visitFlowers } = client();
   saveDraft(tree, "Hello", "");

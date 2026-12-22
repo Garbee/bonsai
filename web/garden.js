@@ -99,9 +99,10 @@ function loadDraft(tree) {
   }
 }
 
-function saveDraft(tree, text, sender) {
+function saveDraft(tree, text, sender, haiku = false) {
   const key = draftKey(tree);
   const draft = text || sender ? { text, sender } : null;
+  if (draft && haiku) draft.haiku = true;
   drafts.set(key, draft);
   try {
     if (draft) sessionStorage.setItem(key, JSON.stringify(draft));

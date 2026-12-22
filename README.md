@@ -51,6 +51,11 @@ Choose **Give me a prompt** for an idea. Your unfinished message and name
 stay in this tab if you close the dialog or reload the page. Posting or
 choosing **Discard draft** clears the draft. The app never saves the key.
 
+Turn on **Haiku** in **Leave a message** to see estimated English syllable
+counts as you write. Press Enter to start each line. The first three lines
+have targets of 5, 7 and 5 syllables. You can post with any count. Haiku
+mode stays with your draft, and only the message and name appear on the tree.
+
 ## Read messages
 
 Select a flower or choose **Read messages**. Use the arrows, swipe across

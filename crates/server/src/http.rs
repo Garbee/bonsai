@@ -222,6 +222,7 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("sync.js", "text/javascript"),
     asset!("reader.js", "text/javascript"),
     asset!("keepsake.js", "text/javascript"),
+    asset!("haiku.js", "text/javascript"),
     asset!("tree.js", "text/javascript"),
     asset!("sw.js", "text/javascript"),
     asset!("flower.svg", "image/svg+xml"),

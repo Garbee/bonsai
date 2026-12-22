@@ -16,6 +16,9 @@ const collection = get("collection");
 const created = get("created");
 const messageForm = compose.querySelector("form");
 const { message, accessKey } = messageForm.elements;
+const haiku = get("haiku");
+const haikuCounts = get("haiku-counts");
+const messagePlaceholder = message.placeholder;
 
 function nameOf(tree) {
   const name = tree.number === 1 ? tree.title : `${tree.title} · ${tree.number}`;
@@ -310,31 +313,50 @@ get("suggest").onclick = () => {
   get("suggest").textContent = "Another prompt";
 };
 
+function setHaiku(enabled) {
+  haiku.setAttribute("aria-checked", String(enabled));
+  haikuCounts.hidden = get("haiku-hint").hidden = !enabled;
+  if (!enabled) haikuCounts.replaceChildren();
+  message.placeholder = enabled ? "Write your first line…" : messagePlaceholder;
+  const description = localPreview ? "message-count" : "message-count key-hint";
+  message.setAttribute("aria-describedby", enabled ? description + " haiku-hint" : description);
+}
+
 function updateDraft() {
-  get("message-count").textContent = `${message.value.length} of ${message.maxLength} characters`;
+  get("message-length").textContent = `${message.value.length} of ${message.maxLength}`;
   get("discard").hidden = !message.value && !messageForm.elements.sender.value;
   message.setCustomValidity(message.value && !message.value.trim() ? "Enter a message." : "");
+  if (!haikuCounts.hidden) showHaikuCounts(message, haikuCounts);
+}
+
+function editDraft() {
+  updateDraft();
+  saveDraft(currentTree, message.value, messageForm.elements.sender.value, !haikuCounts.hidden);
 }
 
 get("write").onclick = () => {
   const draft = loadDraft(currentTree);
   message.value = draft?.text ?? "";
   messageForm.elements.sender.value = draft?.sender ?? "";
+  setHaiku(draft?.haiku === true);
   updateDraft();
   compose.showModal();
 };
-message.oninput = messageForm.elements.sender.oninput = () => {
-  updateDraft();
-  saveDraft(currentTree, message.value, messageForm.elements.sender.value);
+message.oninput = messageForm.elements.sender.oninput = editDraft;
+message.onscroll = () => { haikuCounts.scrollTop = message.scrollTop; };
+haiku.onclick = () => {
+  setHaiku(haikuCounts.hidden);
+  editDraft();
+  message.focus();
 };
 get("discard").onclick = () => {
   message.value = messageForm.elements.sender.value = "";
-  saveDraft(currentTree, "", "");
-  updateDraft();
+  editDraft();
   message.focus();
 };
 compose.onclose = () => {
   messageForm.reset();
+  haikuCounts.replaceChildren();
   message.setCustomValidity("");
   get("prompt").textContent = "";
   get("suggest").textContent = "Give me a prompt";
@@ -417,7 +439,6 @@ async function checkCreation() {
 async function start() {
   if (localPreview) {
     get("key-hint").hidden = true;
-    message.setAttribute("aria-describedby", "message-count");
     get("key-label").hidden = accessKey.disabled = true;
     get("visibility").textContent = "Saved in this browser only.";
     collection.querySelector(".note").textContent = "This list and your messages are saved in this browser.";
