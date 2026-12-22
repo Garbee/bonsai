@@ -228,6 +228,9 @@ plantForm.oninput = previewTree;
 plantForm.onsubmit = async event => {
   event.preventDefault();
   const { title, limit, background, holder } = plantForm.elements;
+  const error = get("plant-error");
+  error.hidden = true;
+  error.textContent = "Couldn’t create a tree. Try refreshing the page.";
   setSending(plant, true);
   try {
     const response = await fetch("/api/trees", {
@@ -239,6 +242,10 @@ plantForm.onsubmit = async event => {
         background: background.value, holder: holder.value,
       }),
     });
+    if (response.status === 429) {
+      const minutes = Math.ceil(response.headers.get("Retry-After") / 60) || 5;
+      error.textContent = `You can create one tree every 5 minutes. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+    }
     if (response.status !== 201) throw new Error("Tree creation failed");
     const { accessKey } = await response.json();
     get("public-link").textContent = new URL(response.headers.get("Location"), location.origin).href;
@@ -246,7 +253,7 @@ plantForm.onsubmit = async event => {
     plant.close();
     created.showModal();
   } catch {
-    get("plant-error").hidden = false;
+    error.hidden = false;
   } finally {
     setSending(plant, false);
   }

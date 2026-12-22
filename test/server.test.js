@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
+import { connect } from "node:net";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
@@ -16,12 +17,15 @@ function environment(t) {
   t.after(() => rmSync(dir, { recursive: true }));
   const env = { ...process.env, BONSAI_DATABASE_PATH: join(dir, "test.sqlite") };
   delete env.BONSAI_ALLOW_PUBLIC_TREE_CREATION;
+  delete env.BONSAI_TRUST_PROXY;
   return env;
 }
 
+// Trust the forwarded address by default so that create() can use a new one
+// each time and stay clear of the rate limit.
 async function serve(t, env, executable = binary) {
   const server = spawn(executable, ["serve", "127.0.0.1:0"], {
-    env,
+    env: { BONSAI_TRUST_PROXY: "true", ...env },
     cwd: dirname(env.BONSAI_DATABASE_PATH),
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -36,10 +40,11 @@ async function serve(t, env, executable = binary) {
   return new URL(line.slice("Bonsai at ".length)).origin;
 }
 
-function create(base, title, limit, appearance = {}) {
+let clients = 0;
+function create(base, title, limit, appearance = {}, client = `192.0.2.${++clients}`) {
   return fetch(`${base}/api/trees`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": client },
     body: JSON.stringify({ title, limit, ...appearance }),
   });
 }
@@ -571,4 +576,58 @@ test("sync bounds history pages and lets a returning reader catch up in order", 
   assert.deepEqual(second.slice(0, -1), expected.slice(15));
   assert.equal(second.at(-1).number, 18);
   assert.deepEqual(second.at(-1).messages, []);
+});
+
+test("each address can create one tree every five minutes", async t => {
+  const env = { ...environment(t), BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" };
+  const base = await serve(t, env);
+  const client = "198.51.100.1";
+  // A rejected request doesn't use up the allowance.
+  assert.equal((await create(base, "", 5, {}, client)).status, 400);
+  const attempts = await Promise.all(Array.from({ length: 5 }, () => create(base, "Thanks", 5, {}, client)));
+  assert.deepEqual(attempts.map(r => r.status).sort(), [201, 429, 429, 429, 429]);
+  const wait = Number(attempts.find(r => r.status === 429).headers.get("retry-after"));
+  assert.ok(wait > 290 && wait <= 300, String(wait));
+  assert.equal((await create(base, "Thanks", 5, {}, `203.0.113.5, ${client}`)).status, 429);
+  assert.equal((await create(base, "Thanks", 5, {}, "198.51.100.2")).status, 201);
+
+  // Without a trusted proxy, the header can't be used to dodge the limit.
+  const direct = await serve(t, { ...env, BONSAI_TRUST_PROXY: "" });
+  assert.equal((await create(direct, "Thanks", 5)).status, 201);
+  assert.equal((await create(direct, "Thanks", 5)).status, 429);
+});
+
+test("every response carries the security headers", async t => {
+  const base = await serve(t, environment(t));
+  for (const path of ["/", "/tree.js", "/sw.js", "/assets.js", "/api/config", "/api/trees/invalid", "/missing"]) {
+    const { headers } = await fetch(base + path);
+    const policy = headers.get("content-security-policy");
+    assert.match(policy, /default-src 'self'/, path);
+    assert.match(policy, /frame-ancestors 'none'/, path);
+    assert.doesNotMatch(policy, /unsafe/, path);
+    assert.equal(headers.get("x-content-type-options"), "nosniff", path);
+    assert.equal(headers.get("referrer-policy"), "no-referrer", path);
+    assert.equal(headers.get("cache-control"), "no-store", path);
+  }
+});
+
+test("stalled clients are disconnected", { timeout: 20000 }, async t => {
+  const base = await serve(t, environment(t));
+  const post = `POST /api/trees/${"0".repeat(32)}/messages HTTP/1.1\r\nHost: x\r\n` +
+    `Authorization: Bearer ${"0".repeat(40)}\r\nContent-Type: application/json\r\nContent-Length: 99\r\n\r\n{`;
+  const stalls = {
+    silent: "", headers: "GET / HTTP/1.1\r\nHost: x\r\n", body: post,
+    idle: "GET /api/config HTTP/1.1\r\nHost: x\r\n\r\n",
+  };
+  const responses = await Promise.all(Object.values(stalls).map(async data => {
+    const socket = connect(new URL(base).port, "127.0.0.1");
+    t.after(() => socket.destroy());
+    let response = "";
+    socket.setEncoding("utf8").on("data", chunk => { response += chunk; });
+    socket.write(data);
+    await once(socket, "close", { signal: AbortSignal.timeout(15000) });
+    return response;
+  }));
+  assert.match(responses[2], /^HTTP\/1\.1 408 /);
+  assert.match(responses[3], /^HTTP\/1\.1 200 /);
 });

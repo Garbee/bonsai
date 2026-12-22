@@ -126,6 +126,15 @@ For public deployments, serve the app over HTTPS through a reverse proxy.
 Keep the Authorization header and creation response out of logs. Use
 `./server rotate-tree-key TREE_ID` on the host to replace a key.
 
+Have the proxy append the client's address to `X-Forwarded-For` and start
+the server with `BONSAI_TRUST_PROXY=true`. The server then uses the last
+address in that header for its rate limit. Set this only if clients can't
+reach the server directly, since they could forge the header.
+
+The server closes connections that take over 10 seconds to send a request's
+headers or body, or that sit idle for 10 seconds. It handles up to 512
+connections at once. Anyone reading a tree keeps one open for live updates.
+
 Rebuild the binary after editing assets. During development, restart
 `pnpm dev` to pick up changes. Register new files in the
 [asset list](crates/server/src/http.rs).
@@ -147,6 +156,12 @@ In **New tree**, select a background and holder to preview them together
 on a sample tree. Your tree gets its own branch shape when you create it.
 The app then shows the public link and the private key separately.
 Enabling public creation still requires a key for every message.
+
+Each IP address can create one tree every 5 minutes. IPv6 addresses in the
+same /64 network count as one. Earlier attempts get HTTP 429 with the wait in
+`Retry-After`. Restarting the server resets the limit. `create-tree` on the
+command line has no limit. Behind a reverse proxy, set
+[`BONSAI_TRUST_PROXY`](#deploy-one-binary) or all visitors share one limit.
 
 ## How trees grow
 

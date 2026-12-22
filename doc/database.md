@@ -11,6 +11,8 @@ tree and a key in one transaction. The CLI prints the public path and
 the key on separate lines. The [web server][http] allows `POST /api/trees`
 only when `BONSAI_ALLOW_PUBLIC_TREE_CREATION=true`. Its 201 response has
 the public path in `Location` and the private `accessKey` in the JSON body.
+Each IP address can create one tree every 5 minutes. Earlier requests return
+HTTP 429 with the remaining seconds in `Retry-After`.
 
 The optional JSON fields `background` and `holder` correspond to the
 `--background` and `--holder` command options. A background can be

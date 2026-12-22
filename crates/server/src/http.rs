@@ -1,14 +1,17 @@
 use std::{
+    collections::HashMap,
     env,
     fmt::Display,
     io,
+    net::{IpAddr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
-    sync::LazyLock,
-    time::Duration,
+    pin::pin,
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+    time::{Duration, Instant},
 };
 
 use axum::{
-    Router,
+    Extension, Router,
     body::to_bytes,
     extract::{Path as Params, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, Uri, header},
@@ -16,18 +19,62 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use hyper_util::{
+    rt::{TokioExecutor, TokioIo, TokioTimer},
+    server::conn::auto::Builder,
+    service::TowerToHyperService,
+};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, sync::broadcast, task::spawn_blocking, time::timeout};
+use tokio::{
+    net::TcpListener,
+    sync::{Semaphore, broadcast},
+    task::spawn_blocking,
+    time::{sleep, timeout},
+};
 
 use crate::{
     DEFAULT_BACKGROUND, DEFAULT_HOLDER, DEFAULT_LIMIT, KEY_BYTES, NewTree, messages::Message,
     read_tree, read_trees,
 };
 
+// Also bounds how long an idle connection stays open between requests.
+const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
+const BODY_TIMEOUT: Duration = Duration::from_secs(10);
+// After its lifetime a connection finishes the current response and closes.
+// The grace period outlasts a sync wait and cuts off clients that stop reading.
+const CONNECTION_LIFETIME: Duration = Duration::from_secs(60);
+const CONNECTION_GRACE: Duration = Duration::from_secs(30);
+// Leaves descriptors for SQLite under the usual limit of 1024. Further
+// connections wait in the listen queue.
+const MAX_CONNECTIONS: usize = 512;
+
+const CREATION_INTERVAL: Duration = Duration::from_secs(5 * 60);
+
+const SECURITY_HEADERS: [(header::HeaderName, HeaderValue); 4] = [
+    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+    (
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+        ),
+    ),
+    // The tree ID in a link grants read access.
+    (
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    ),
+    (
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    ),
+];
+
 #[derive(Clone)]
 struct App {
     database: PathBuf,
     allow_public_tree_creation: bool,
+    trust_proxy: bool,
+    creations: CreationLimit,
     changes: broadcast::Sender<String>,
 }
 
@@ -38,6 +85,8 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
         changes: broadcast::Sender::new(128),
         allow_public_tree_creation: env::var("BONSAI_ALLOW_PUBLIC_TREE_CREATION").as_deref()
             == Ok("true"),
+        trust_proxy: env::var("BONSAI_TRUST_PROXY").as_deref() == Ok("true"),
+        creations: CreationLimit::default(),
     };
     let app = Router::new()
         .route("/api/config", get(config))
@@ -53,9 +102,7 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
         .fallback(get(asset))
         .layer(middleware::map_response(
             |mut response: Response| async move {
-                response
-                    .headers_mut()
-                    .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                response.headers_mut().extend(SECURITY_HEADERS);
                 response
             },
         ))
@@ -63,7 +110,94 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
 
     let listener = TcpListener::bind(address).await?;
     println!("Bonsai at http://{}/", listener.local_addr()?);
-    axum::serve(listener, app).await
+    accept(listener, app).await
+}
+
+// axum::serve has no timer, so it would let a stalled client hold its
+// connection forever.
+async fn accept(listener: TcpListener, app: Router) -> io::Result<()> {
+    let mut builder = Builder::new(TokioExecutor::new()).http1_only();
+    builder
+        .http1()
+        .timer(TokioTimer::new())
+        .header_read_timeout(HEADER_TIMEOUT);
+    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+
+    loop {
+        let slot = slots
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(io::Error::other)?;
+        let (stream, peer) = match listener.accept().await {
+            Ok(accepted) => accepted,
+            Err(error) => {
+                // A client can hang up before it is accepted. Anything else,
+                // such as running out of descriptors, needs time to clear.
+                if !matches!(
+                    error.kind(),
+                    io::ErrorKind::ConnectionAborted | io::ErrorKind::ConnectionReset
+                ) {
+                    eprintln!("{error}");
+                    sleep(Duration::from_secs(1)).await;
+                }
+                continue;
+            }
+        };
+        let builder = builder.clone();
+        let service = TowerToHyperService::new(app.clone().layer(Extension(peer)));
+        tokio::spawn(async move {
+            let _slot = slot;
+            let mut connection = pin!(builder.serve_connection(TokioIo::new(stream), service));
+            if timeout(CONNECTION_LIFETIME, connection.as_mut())
+                .await
+                .is_err()
+            {
+                connection.as_mut().graceful_shutdown();
+                let _ = timeout(CONNECTION_GRACE, connection).await;
+            }
+        });
+    }
+}
+
+// The last creation from each address, kept in memory for one interval.
+#[derive(Clone, Default)]
+struct CreationLimit(Arc<Mutex<HashMap<IpAddr, Instant>>>);
+
+impl CreationLimit {
+    // Claim the address before creating so concurrent requests can't both pass.
+    // An early request gets the remaining wait instead.
+    fn claim(&self, ip: IpAddr, now: Instant) -> Result<(), Duration> {
+        let mut claims = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        claims.retain(|_, at| now.saturating_duration_since(*at) < CREATION_INTERVAL);
+        if let Some(at) = claims.get(&ip) {
+            return Err(CREATION_INTERVAL - now.saturating_duration_since(*at));
+        }
+        claims.insert(ip, now);
+        Ok(())
+    }
+
+    fn release(&self, ip: IpAddr) {
+        let mut claims = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        claims.remove(&ip);
+    }
+}
+
+fn client_ip(peer: IpAddr, headers: &HeaderMap, trust_proxy: bool) -> IpAddr {
+    // The proxy appends the address it saw. Clients can forge earlier entries.
+    let forwarded = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .next_back()
+        .filter(|_| trust_proxy)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.rsplit(',').next())
+        .and_then(|ip| ip.trim().parse().ok());
+    match forwarded.unwrap_or(peer).to_canonical() {
+        // One IPv6 subscriber usually controls a whole /64.
+        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() & (u128::MAX << 64)).into(),
+        ip => ip,
+    }
 }
 
 macro_rules! asset {
@@ -226,23 +360,40 @@ async fn sync_page(path: &Path, id: &str, first: u32) -> Result<(String, String)
 
 async fn create_tree(
     State(app): State<App>,
+    Extension(peer): Extension<SocketAddr>,
     request: Request,
-) -> Result<impl IntoResponse, StatusCode> {
+) -> Result<Response, StatusCode> {
     if !app.allow_public_tree_creation {
         return Err(StatusCode::FORBIDDEN);
     }
 
-    let tree = parse_tree(request).await.ok_or(StatusCode::BAD_REQUEST)?;
-    let created = spawn_blocking(move || tree.create(&app.database))
+    let ip = client_ip(peer.ip(), request.headers(), app.trust_proxy);
+    let tree = timeout(BODY_TIMEOUT, parse_tree(request))
         .await
-        .map_err(internal_error)?
-        .map_err(internal_error)?;
+        .map_err(|_| StatusCode::REQUEST_TIMEOUT)?
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    if let Err(wait) = app.creations.claim(ip, Instant::now()) {
+        let seconds = wait.as_secs_f64().ceil() as u64;
+        return Ok((
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, seconds.to_string())],
+        )
+            .into_response());
+    }
+    let created = spawn_blocking(move || {
+        tree.create(&app.database)
+            .inspect_err(|_| app.creations.release(ip))
+    })
+    .await
+    .map_err(internal_error)?
+    .map_err(internal_error)?;
     Ok((
         StatusCode::CREATED,
         [(header::LOCATION, created.link)],
         [(header::CONTENT_TYPE, "application/json")],
         json!({ "accessKey": created.access_key }).to_string(),
-    ))
+    )
+        .into_response())
 }
 
 async fn add_message(
@@ -263,8 +414,9 @@ async fn add_message(
         .filter(|key| key.len() == 2 * KEY_BYTES && key.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or(StatusCode::FORBIDDEN)?;
     let hash = blake3::hash(key.as_bytes());
-    let message = parse_message(request)
+    let message = timeout(BODY_TIMEOUT, parse_message(request))
         .await
+        .map_err(|_| StatusCode::REQUEST_TIMEOUT)?
         .ok_or(StatusCode::BAD_REQUEST)?;
     let tree = spawn_blocking(move || {
         let tree = message.submit(&app.database, &id, hash)?;
@@ -353,4 +505,45 @@ async fn parse_tree(request: Request) -> Option<NewTree> {
 fn internal_error(error: impl Display) -> StatusCode {
     eprintln!("{error}");
     StatusCode::INTERNAL_SERVER_ERROR
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creation_reopens_after_the_interval_or_a_failure() {
+        let limit = CreationLimit::default();
+        let (a, b) = ([192, 0, 2, 1].into(), [192, 0, 2, 2].into());
+        let start = Instant::now();
+        let second = Duration::from_secs(1);
+        assert_eq!(limit.claim(a, start), Ok(()));
+        assert_eq!(limit.claim(b, start), Ok(()));
+        // A refused request doesn't extend the wait.
+        assert_eq!(
+            limit.claim(a, start + CREATION_INTERVAL - second),
+            Err(second)
+        );
+        assert_eq!(limit.claim(a, start + CREATION_INTERVAL), Ok(()));
+        limit.release(a);
+        assert_eq!(limit.claim(a, start + CREATION_INTERVAL), Ok(()));
+    }
+
+    #[test]
+    fn only_a_trusted_proxy_can_name_the_client() {
+        let peer = IpAddr::from([127, 0, 0, 1]);
+        let ip = |value: &str, trust| {
+            let mut headers = HeaderMap::new();
+            headers.append("x-forwarded-for", HeaderValue::from_static("203.0.113.9"));
+            headers.append("x-forwarded-for", HeaderValue::from_str(value).unwrap());
+            client_ip(peer, &headers, trust).to_string()
+        };
+        assert_eq!(ip("192.0.2.1", false), "127.0.0.1");
+        assert_eq!(ip("192.0.2.1", true), "192.0.2.1");
+        assert_eq!(ip("198.51.100.7, 192.0.2.1", true), "192.0.2.1");
+        assert_eq!(ip("unknown", true), "127.0.0.1");
+        assert_eq!(ip("::ffff:192.0.2.1", true), "192.0.2.1");
+        assert_eq!(ip("2001:db8:1:2:3:4:5:6", true), "2001:db8:1:2::");
+        assert_eq!(client_ip(peer, &HeaderMap::new(), true), peer);
+    }
 }

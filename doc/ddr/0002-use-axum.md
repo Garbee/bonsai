@@ -65,7 +65,7 @@ review is pending.
 | httparse 1.10.1 | hyper | MIT OR Apache-2.0 |
 | httpdate 1.0.4 | hyper | MIT OR Apache-2.0 |
 | hyper 1.13.1 | axum, hyper-util | MIT |
-| hyper-util 0.1.22 | axum | MIT |
+| hyper-util 0.1.22 | axum, server | MIT |
 | itoa 1.0.19 | axum, http, hyper, serde_json | MIT OR Apache-2.0 |
 | libc 0.2.191 | mio, socket2, tokio | MIT OR Apache-2.0 |
 | matchit 0.8.4 | axum | MIT AND BSD-3-Clause |

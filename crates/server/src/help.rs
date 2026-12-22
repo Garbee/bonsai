@@ -52,7 +52,11 @@ Environment
   BONSAI_DATABASE_PATH
     SQLite file (default {DEFAULT_DATABASE_PATH} in the working directory).
   BONSAI_ALLOW_PUBLIC_TREE_CREATION
-    Set to "true" to let anyone create trees in the web app. Off by default."#
+    Set to "true" to let anyone create trees in the web app. Off by default.
+    Each IP address can create one tree every 5 minutes.
+  BONSAI_TRUST_PROXY
+    Set to "true" behind a reverse proxy to take each client's address from
+    the last X-Forwarded-For entry. Off by default."#
     );
 }
 

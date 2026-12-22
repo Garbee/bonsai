@@ -413,6 +413,7 @@ dependencies = [
  "axum",
  "blake3",
  "getrandom",
+ "hyper-util",
  "rusqlite",
  "serde_json",
  "tokio",
