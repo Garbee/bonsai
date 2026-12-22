@@ -125,3 +125,24 @@ function flowerSites(pads, random) {
   // The largest remaining gap can only shrink, so the last is the minimum.
   return { sites, spacing: Math.sqrt(next.score) };
 }
+
+// Hermite interpolation keeps the bends and taper consistent in both views.
+function sampleBranch(joints, tension = .5, steps = 16) {
+  const line = [];
+  for (let i = 1; i < joints.length; i++) {
+    const b = joints[i - 1], c = joints[i];
+    const a = joints[i - 2] || b, d = joints[i + 1] || c;
+    for (let j = 0; j < steps; j++) {
+      const t = j / steps;
+      function curve(k) {
+        if (k === "z" && b.z === undefined) return 0;
+        const start = (c[k] - a[k]) * tension, end = (d[k] - b[k]) * tension;
+        return b[k] + (c[k] - b[k]) * t * t * (3 - 2 * t)
+          + t * (1 - t) * (start * (1 - t) - end * t);
+      }
+      line.push({ x: curve("x"), y: curve("y"), z: curve("z"), r: curve("r") });
+    }
+  }
+  line.push({ ...joints.at(-1) });
+  return line;
+}

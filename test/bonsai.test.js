@@ -13,7 +13,7 @@ function preview(saved = null) {
       setItem: (_, json) => { saved = json; },
     },
   });
-  for (const file of ["bonsai.js", "garden.js"]) {
+  for (const file of ["bonsai.js", "model.js", "view.js", "garden.js"]) {
     runInContext(readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8"), context);
   }
   return context;
@@ -43,6 +43,58 @@ test("all 25 flowers fit on the canopy with room for touch targets", () => {
         assert.ok(Math.hypot(other.x - x, other.y - y) >= 82);
       }
     });
+  }
+});
+
+test("3D flower sites are stable and leave the 2D layout intact", () => {
+  const { generateBonsai, modelBonsai } = preview();
+  // Seed 20 includes a pad that forks straight from a trunk joint.
+  for (const seed of [20, 42, 0xffffffff]) {
+    const tree = generateBonsai(seed);
+    const { flowers } = modelBonsai(tree);
+    assert.deepEqual(tree, generateBonsai(seed));
+    assert.equal(flowers.length, 25);
+    assert.deepEqual(flowers, modelBonsai(tree).flowers);
+  }
+});
+
+function render(drawModel, model, angle, count) {
+  let pixels;
+  const context = {
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: image => { pixels = image.data; },
+  };
+  const canvas = { width: 200, height: 160, getContext: () => context };
+  const { hits, visible } = drawModel(canvas, model, angle, count);
+  return { pixels, hits, visible };
+}
+
+test("the 3D rendering changes with the viewing angle and repeats for the same seed", () => {
+  const { generateBonsai, modelBonsai, drawModel } = preview();
+  const tree = generateBonsai(42);
+  const front = render(drawModel, modelBonsai(tree), 0, 25);
+  assert.ok(front.pixels.some(value => value > 0));
+  assert.notDeepEqual(render(drawModel, modelBonsai(tree), Math.PI / 2, 25).pixels, front.pixels);
+  assert.deepEqual(render(drawModel, modelBonsai(tree), 0, 25), front);
+});
+
+test("foliage hides both the petals and the click target until the tree turns", () => {
+  const { generateBonsai, modelBonsai, drawModel } = preview();
+  const model = modelBonsai(generateBonsai(42));
+  // The first two sites on this tree face opposite sides of the canopy.
+  const front = render(drawModel, model, 0, 2);
+  const side = render(drawModel, model, Math.PI / 2, 2);
+  const back = render(drawModel, model, Math.PI, 2);
+  assert.deepEqual(front.pixels, render(drawModel, model, 0, 1).pixels);
+  assert.deepEqual(render(drawModel, model, Math.PI, 1).pixels, render(drawModel, model, Math.PI, 0).pixels);
+  assert.equal(front.visible[2], 0);
+  assert.equal(back.visible[1], 0);
+  assert.ok(front.visible[1] > side.visible[1] && side.visible[1] > 0);
+  assert.ok(back.visible[2] > side.visible[2] && side.visible[2] > 0);
+  for (const { hits, visible } of [front, side, back]) {
+    for (const id of [1, 2]) {
+      assert.equal(hits.filter(hit => hit === id).length, visible[id]);
+    }
   }
 });
 

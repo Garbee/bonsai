@@ -27,7 +27,7 @@ button {
   border-radius: 100px;
   transition: background .2s, transform .2s, box-shadow .2s;
 }
-button:focus-visible, input:focus, textarea:focus {
+button:focus-visible, .rotatable:focus-visible, input:focus, textarea:focus {
   outline: 3px solid #a26a32;
   outline-offset: 4px;
 }
@@ -97,6 +97,24 @@ header {
 nav { gap: 28px; }
 nav button { font-size: 15px; min-height: 44px; }
 nav button:hover { color: #397457; }
+.track {
+  width: 39px;
+  border-radius: 20px;
+  padding: 3px;
+  background: #768479;
+  transition: background .2s;
+}
+.track::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fffef8;
+  box-shadow: 0 1px 3px #142f2859;
+}
+[aria-checked="true"] .track { background: #1d4c3a; }
+[aria-checked="true"] .track::before { transform: translateX(17px); }
 .outline {
   border: 1px solid #6a8172;
   padding: 0 20px 0 16px;
@@ -168,6 +186,31 @@ h1, h2 {
   height: auto;
   width: 100%;
 }
+.rotatable {
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+}
+.rotatable:active { cursor: grabbing; }
+.tree:has(.rotatable)::before { bottom: -1.8%; }
+.tree:has(.rotatable)::after { bottom: 2%; width: 48%; left: 26%; }
+.rotatable + #flowers .flower {
+  width: 6.8%;
+  pointer-events: none;
+  animation: none;
+}
+.rotatable + #flowers .flower::before { display: none; }
+#rotation button {
+  position: absolute;
+  bottom: 7%;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #6a817282;
+  background: #fffdf3b3;
+}
+#rotation button:hover { background: #fffdf3; }
+#rotate-left { left: 1%; }
+#rotate-right { right: 1%; }
 .flower {
   position: absolute;
   translate: -50% -50%;
@@ -194,6 +237,7 @@ h1, h2 {
 }
 @media (prefers-reduced-motion: no-preference) {
   .bloom { animation: bloom .6s ease-out; }
+  .track::before { transition: transform .2s; }
 }
 .actions { margin-top: 6px; }
 .primary {
@@ -298,11 +342,21 @@ dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
   dialog { padding: 34px 24px 28px; }
   h2 { font-size: 31px; }
 }
-@media (max-width: 365px) {
+@media (max-width: 475px) {
+  .view-label { display: none; }
+  #view-3d { gap: 6px; }
+  nav { gap: 12px; }
+  .outline { padding-inline: 9px; }
+  .outline svg { display: none; }
+}
+@media (max-width: 380px) {
   .brand { font-size: 23px; }
   .brand img { width: 29px; }
   nav { gap: 10px; }
   nav button { font-size: 13px; }
+}
+@media (max-width: 345px) {
+  header:has(#new-tree:not([hidden])) .brand img { display: none; }
 }
 @media (max-height: 840px) and (min-width: 701px) {
   main { padding-block: max(70px, 9.5svh) 3.4svh; gap: 20px; }

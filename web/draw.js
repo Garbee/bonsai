@@ -65,21 +65,8 @@ function drawBonsai(canvas, tree) {
   // Interpolate both the centerline and thickness through each timber joint.
   // The bark and its highlights follow the same curve as the wood underneath.
   function wood(joints, tension = .5) {
-    const line = [];
-    for (let i = 1; i < joints.length; i++) {
-      const b = joints[i - 1], c = joints[i];
-      const a = joints[i - 2] || b, d = joints[i + 1] || c;
-      for (let j = 0; j < 16; j++) {
-        const t = j / 16;
-        function curve(k) {
-          const start = (c[k] - a[k]) * tension, end = (d[k] - b[k]) * tension;
-          return b[k] + (c[k] - b[k]) * t * t * (3 - 2 * t)
-            + t * (1 - t) * (start * (1 - t) - end * t);
-        }
-        line.push({ x: curve("x"), y: curve("y"), r: curve("r") * random(.95, 1.05) });
-      }
-    }
-    line.push({ ...joints.at(-1) });
+    const line = sampleBranch(joints, tension);
+    for (let i = 0; i < line.length - 1; i++) line[i].r *= random(.95, 1.05);
     const last = line.length - 1;
     line.forEach((point, i) => {
       const a = line[Math.max(0, i - 3)], b = line[Math.min(last, i + 3)];

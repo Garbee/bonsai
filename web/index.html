@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="bonsai.js"></script>
   <script defer src="draw.js"></script>
+  <script defer src="model.js"></script>
+  <script defer src="view.js"></script>
   <script defer src="garden.js"></script>
   <script defer src="tree.js"></script>
 </head>
@@ -23,6 +25,10 @@
   <header>
     <div class="brand"><img src="mark.svg" alt="" width="48" height="42">Bonsai</div>
     <nav aria-label="Tree controls">
+      <button id="view-3d" role="switch" aria-checked="false" aria-label="3D view" hidden>
+        <span class="track" aria-hidden="true"></span>
+        <span>3D<span class="view-label"> view</span></span>
+      </button>
       <button id="my-trees" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m12 3 10 5-10 5L2 8Zm-9 9 9 4.5 9-4.5M3 16l9 4.5 9-4.5"/>
@@ -49,6 +55,18 @@
       <canvas class="bonsai" width="2000" height="1600" role="img"
               aria-label="Bonsai with a twisting trunk and green foliage in a teal ceramic pot."></canvas>
       <div id="flowers"></div>
+      <div id="rotation" hidden>
+        <button aria-label="Rotate tree left" id="rotate-left">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 5-4 4 4 4M3 9h9c5 0 9 2 9 5s-4 5-9 5c-2.5 0-5-.5-6.5-1.5"/>
+          </svg>
+        </button>
+        <button aria-label="Rotate tree right" id="rotate-right">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m17 5 4 4-4 4m4-4h-9c-5 0-9 2-9 5s4 5 9 5c2.5 0 5-.5 6.5-1.5"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="actions">

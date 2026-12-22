@@ -1,7 +1,7 @@
 # Bonsai
 
 Bonsai turns meaningful feedback into a flowering bonsai tree. Each
-message adds one flower. The 2D preview stores tree details in SQLite.
+message adds one flower. The server stores tree details in SQLite.
 Messages and the **My trees** list stay in each browser.
 
 ## Create a tree
@@ -23,6 +23,11 @@ Anyone with the link can see the same tree name, branches and flower limit.
 Choose **Leave a message** to add a bloom, then select the flower to read
 it. Use **My trees** to revisit trees opened in this browser. To try a
 sample tree offline, open [the preview](web/index.html) directly.
+
+Switch on **3D view** to turn the tree. Drag left or right, use the buttons
+beside the pot, or focus the tree and use the arrow keys. Press **Home**
+to face the front again. Turn the tree to find flowers hidden by leaves
+and branches, or switch back to 2D to see all the flowers at once.
 
 ## Deploy one binary
 

@@ -2,8 +2,9 @@ const get = id => document.getElementById(id);
 const warnStorage = () => { get("storage-warning").hidden = false; };
 const localPreview = location.protocol === "file:";
 const garden = loadGarden(warnStorage, localPreview);
-const canvas = document.querySelector(".bonsai");
-let drawing;
+const renderTree = createTreeView(
+  document.querySelector(".bonsai"), get("flowers"), get("view-3d"), get("rotation"),
+);
 const plant = get("plant");
 const compose = get("compose");
 const collection = get("collection");
@@ -16,10 +17,6 @@ function showTree(index) {
   garden.current = index;
   const tree = garden.trees[index];
   if (!localPreview) history.replaceState(null, "", tree.id ? `/?tree=${tree.id}` : "/");
-  if (drawing?.seed !== tree.seed) {
-    drawing = generateBonsai(tree.seed);
-    drawBonsai(canvas, drawing);
-  }
   const count = tree.messages.length;
   const full = count === tree.limit;
   document.title = `${nameOf(tree)} · Bonsai`;
@@ -33,14 +30,12 @@ function showTree(index) {
     : count ? "Select a flower to read its message."
     : "Each message adds a flower to this tree.";
   get("flowers").replaceChildren(...tree.messages.map(flower));
+  renderTree(tree.seed);
 }
 
 function flower({ text, sender }, index) {
-  const { x, y } = drawing.flowers[index];
   const button = document.createElement("button");
   button.className = "flower";
-  button.style.left = x / 1000 * 100 + "%";
-  button.style.top = y / 800 * 100 + "%";
   button.setAttribute("aria-label", `Read message ${index + 1} from ${sender}`);
   button.setAttribute("aria-haspopup", "dialog");
   button.onclick = () => {
@@ -148,7 +143,7 @@ async function start() {
   }
   if (garden.trees.length) return showTree(garden.current);
 
-  drawBonsai(canvas, generateBonsai(42));
+  renderTree(42);
   get("hint").textContent = get("new-tree").hidden
     ? "Open a tree link to leave a message."
     : "Choose New tree to get started.";
