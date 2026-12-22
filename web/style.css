@@ -240,6 +240,7 @@ h1, h2 {
   .track::before { transition: transform .2s; }
 }
 .actions { margin-top: 6px; }
+#previous:not([hidden]) { display: flex; margin: 0 auto 12px; min-height: 36px; }
 .primary {
   min-height: 56px;
   padding: 0 31px;
@@ -262,7 +263,8 @@ h1, h2 {
   margin-top: 15px;
   padding-inline: 12px;
 }
-#storage-warning { color: #933628; }
+#storage-warning, dialog [role="alert"] { color: #933628; }
+dialog [role="alert"] { margin-top: 12px; font-size: 14px; }
 
 dialog {
   border: 1px solid #b5b49c;
@@ -300,6 +302,23 @@ input, textarea {
 }
 dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
 .note { font-size: 14px; padding: 0; }
+.share-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+.share-row button { padding: 8px 12px; font-size: 14px; background: #e2ead9; }
+.share-row button:hover { background: #d7e4c9; }
+#created code {
+  display: block;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+#created .note { margin-top: 8px; }
+#copy-status { text-align: center; font-size: 14px; margin-top: 12px; }
+#copy-status:empty { display: none; }
 #trees button {
   width: 100%;
   text-align: left;

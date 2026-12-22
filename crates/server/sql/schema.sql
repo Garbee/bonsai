@@ -1,11 +1,9 @@
--- Draft for a new database after trees.sql. Set both pragmas on every connection so that
--- foreign keys and the delete guards (including REPLACE) are enforced.
+-- Also set these before opening a write transaction on each server connection.
 PRAGMA foreign_keys = ON;
 PRAGMA recursive_triggers = ON;
-BEGIN IMMEDIATE;
 
 -- One row is one flower. Both renderers use the same one-based position.
-CREATE TABLE feedback (
+CREATE TABLE IF NOT EXISTS feedback (
     id INTEGER PRIMARY KEY,
     tree_id INTEGER NOT NULL REFERENCES trees(id),
     position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 25),
@@ -16,20 +14,20 @@ CREATE TABLE feedback (
     UNIQUE (tree_id, position)
 ) STRICT;
 
-CREATE VIEW growing_trees AS
+CREATE VIEW IF NOT EXISTS growing_trees AS
 SELECT t.id AS tree_id, t.form_id, t.number, t.seed, t.flower_limit, f.public_id, f.recipient_mode,
        (SELECT count(*) + 1 FROM feedback WHERE tree_id = t.id) AS next_position
 FROM trees AS t JOIN forms AS f ON f.id = t.form_id
 WHERE t.frozen_at IS NULL;
 
-CREATE VIEW flowers AS
+CREATE VIEW IF NOT EXISTS flowers AS
 SELECT f.public_id, t.number AS tree_number, t.seed, m.position, m.message, m.sender_name,
        coalesce(f.fixed_recipient, m.recipient_name) AS recipient_name, m.submitted_at
 FROM feedback AS m
 JOIN trees AS t ON t.id = m.tree_id
 JOIN forms AS f ON f.id = t.form_id;
 
-CREATE TRIGGER validate_flower BEFORE INSERT ON feedback
+CREATE TRIGGER IF NOT EXISTS validate_flower BEFORE INSERT ON feedback
 BEGIN
     SELECT raise(ABORT, 'expected the next position on a growing tree')
     WHERE NOT EXISTS (
@@ -42,7 +40,7 @@ BEGIN
 END;
 
 -- Closing the old tree and creating its successor are part of the same insert.
-CREATE TRIGGER finish_tree AFTER INSERT ON feedback
+CREATE TRIGGER IF NOT EXISTS finish_tree AFTER INSERT ON feedback
 WHEN NEW.position = (SELECT flower_limit FROM trees WHERE id = NEW.tree_id)
 BEGIN
     UPDATE trees SET frozen_at = NEW.submitted_at WHERE id = NEW.tree_id;
@@ -52,7 +50,7 @@ BEGIN
     WHERE t.id = NEW.tree_id;
 END;
 
-CREATE TRIGGER protect_tree BEFORE UPDATE ON trees
+CREATE TRIGGER IF NOT EXISTS protect_tree BEFORE UPDATE ON trees
 WHEN OLD.frozen_at IS NOT NULL
   OR NEW.id <> OLD.id OR NEW.form_id <> OLD.form_id OR NEW.number <> OLD.number OR NEW.seed <> OLD.seed
   OR NEW.created_at <> OLD.created_at
@@ -64,15 +62,12 @@ BEGIN
     SELECT raise(ABORT, 'cannot change this tree');
 END;
 
-CREATE TRIGGER prevent_feedback_update BEFORE UPDATE ON feedback
+CREATE TRIGGER IF NOT EXISTS prevent_feedback_update BEFORE UPDATE ON feedback
 BEGIN
     SELECT raise(ABORT, 'feedback is append-only');
 END;
 
-CREATE TRIGGER prevent_feedback_delete BEFORE DELETE ON feedback
+CREATE TRIGGER IF NOT EXISTS prevent_feedback_delete BEFORE DELETE ON feedback
 BEGIN
     SELECT raise(ABORT, 'feedback is append-only');
 END;
-
-PRAGMA user_version = 1;
-COMMIT;

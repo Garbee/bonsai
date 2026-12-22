@@ -8,15 +8,30 @@ const renderTree = createTreeView(
 const plant = get("plant");
 const compose = get("compose");
 const collection = get("collection");
+const created = get("created");
+const messageForm = compose.querySelector("form");
+const { message, accessKey } = messageForm.elements;
 
 function nameOf(tree) {
-  return tree.number === 1 ? tree.title : `${tree.title} · ${tree.number}`;
+  const name = tree.number === 1 ? tree.title : `${tree.title} · ${tree.number}`;
+  return localPreview || tree.id ? name : `${name} · Private copy`;
 }
 
-function showTree(index) {
-  garden.current = index;
-  const tree = garden.trees[index];
-  if (!localPreview) history.replaceState(null, "", tree.id ? `/?tree=${tree.id}` : "/");
+function treeHint(tree) {
+  if (!localPreview && !tree.id) return "Only this browser can see these earlier messages.";
+  if (!localPreview && !tree.writable) return "This tree is read-only.";
+  if (tree.messages.length === tree.limit) return "This tree is full. Select a flower to read its message.";
+  if (tree.messages.length) return "Select a flower to read its message.";
+  return localPreview ? "Each message adds a flower to this tree." : "You need an access key to add a flower.";
+}
+
+function showTree(tree) {
+  if (tree.id) rememberTree(garden, tree);
+  saveGarden(garden, warnStorage);
+  if (!localPreview) {
+    const number = tree.number > 1 ? `&number=${tree.number}` : "";
+    history.replaceState(null, "", tree.id ? `/?tree=${tree.id}${number}` : "/");
+  }
   const count = tree.messages.length;
   const full = count === tree.limit;
   document.title = `${nameOf(tree)} · Bonsai`;
@@ -24,13 +39,36 @@ function showTree(index) {
   get("my-trees").hidden = false;
   document.querySelector(".progress").hidden = false;
   get("count").textContent = `${count} of ${tree.limit} ${tree.limit === 1 ? "flower" : "flowers"}`;
-  get("write").hidden = full;
-  get("next").hidden = !full;
-  get("hint").textContent = full ? "This tree is full. Select a flower to read its message."
-    : count ? "Select a flower to read its message."
-    : "Each message adds a flower to this tree.";
+  get("previous").hidden = !tree.id || tree.number === 1;
+  get("write").hidden = full || (!localPreview && !tree.writable);
+  get("next").hidden = !full || (!tree.id && tree.next === undefined);
+  get("hint").textContent = treeHint(tree);
   get("flowers").replaceChildren(...tree.messages.map(flower));
   renderTree(tree.seed);
+}
+
+async function openShared(id, number = 1) {
+  const controls = ["my-trees", "write", "previous", "next"].map(get);
+  for (const button of controls) button.disabled = true;
+  try {
+    if (!/^[0-9a-f]{32}$/.test(id) || !Number.isSafeInteger(number) || number < 1) {
+      throw new Error("Invalid tree link");
+    }
+    const response = await fetch(`/api/trees/${id}/${number}`);
+    if (!response.ok) throw new Error("Tree not found");
+    showTree(await response.json());
+  } catch {
+    get("hint").textContent = "Couldn’t open this tree. Check the link and try again.";
+  } finally {
+    for (const button of controls) button.disabled = false;
+  }
+}
+
+function visit(index) {
+  const tree = garden.trees[index];
+  if (tree.id) return openShared(tree.id, tree.number);
+  garden.current = index;
+  showTree(tree);
 }
 
 function flower({ text, sender }, index) {
@@ -50,6 +88,12 @@ for (const close of document.querySelectorAll(".close")) {
   close.onclick = () => close.closest("dialog").close();
 }
 
+// Keep a pending submission attached to its dialog and the selected tree.
+function setSending(dialog, sending) {
+  for (const field of dialog.querySelectorAll("button, textarea, input")) field.disabled = sending;
+  dialog.oncancel = sending ? event => event.preventDefault() : null;
+}
+
 get("my-trees").onclick = () => {
   const list = get("trees");
   list.replaceChildren();
@@ -57,13 +101,12 @@ get("my-trees").onclick = () => {
     const button = document.createElement("button");
     button.textContent = nameOf(tree);
     const count = document.createElement("span");
-    count.textContent = `${tree.messages.length} / ${tree.limit}`;
+    count.textContent = `${tree.messages?.length ?? tree.count ?? "–"} / ${tree.limit}`;
     button.append(count);
     if (index === garden.current) button.setAttribute("aria-current", "true");
     button.onclick = () => {
       collection.close();
-      showTree(index);
-      saveGarden(garden, warnStorage);
+      visit(index);
     };
     list.prepend(button);
   });
@@ -78,49 +121,123 @@ plant.querySelector("form").onsubmit = async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const { title, limit } = form.elements;
-  const submit = form.querySelector("button");
-  submit.disabled = true;
+  setSending(plant, true);
   try {
     const response = await fetch("/api/trees", {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: title.value.trim(), limit: limit.valueAsNumber }),
     });
     if (response.status !== 201) throw new Error("Tree creation failed");
-    location.assign(response.headers.get("Location"));
+    const { accessKey } = await response.json();
+    get("public-link").textContent = new URL(response.headers.get("Location"), location.origin).href;
+    get("private-key").textContent = accessKey;
+    plant.close();
+    created.showModal();
   } catch {
     get("plant-error").hidden = false;
-    submit.disabled = false;
+  } finally {
+    setSending(plant, false);
   }
 };
 
-get("write").onclick = () => compose.showModal();
-const message = compose.querySelector("textarea");
-message.oninput = () => message.setCustomValidity(message.value.trim() ? "" : "Enter a message.");
-compose.querySelector("form").onsubmit = event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const tree = garden.trees[garden.current];
-  const sender = form.elements.sender.value.trim() || "Anonymous";
-  addMessage(garden, { text: message.value.trim(), sender });
-  compose.close();
-  form.reset();
-  saveGarden(garden, warnStorage);
-  showTree(garden.current);
-  get("flowers").lastElementChild.classList.add("bloom");
-  if (tree.next !== undefined) get("next").focus();
+for (const button of created.querySelectorAll("[data-copy]")) {
+  button.onclick = async () => {
+    const target = get(button.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(target.textContent);
+      get("copy-status").textContent = target.id === "private-key" ? "Access key copied." : "Link copied.";
+    } catch {
+      window.getSelection().selectAllChildren(target);
+      get("copy-status").textContent = "Text selected. Use your device’s Copy command.";
+    }
+  };
+}
+
+created.oncancel = event => event.preventDefault();
+get("open-tree").onclick = () => {
+  const link = get("public-link").textContent;
+  get("private-key").textContent = "";
+  created.close();
+  location.assign(link);
 };
 
-get("next").onclick = () => {
-  showTree(garden.trees[garden.current].next);
-  saveGarden(garden, warnStorage);
+get("write").onclick = () => compose.showModal();
+message.oninput = () => message.setCustomValidity(message.value.trim() ? "" : "Enter a message.");
+compose.onclose = () => {
+  messageForm.reset();
+  message.setCustomValidity("");
+  get("message-error").hidden = true;
+};
+
+async function submitSharedMessage(id, text, sender) {
+  const error = get("message-error");
+  error.hidden = true;
+  setSending(compose, true);
+  try {
+    const response = await fetch(`/api/trees/${id}/messages`, {
+      method: "POST",
+      signal: AbortSignal.timeout(15000),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessKey.value.trim()}` },
+      body: JSON.stringify({ text, sender }),
+    });
+    if (response.status === 201) return await response.json();
+    if (response.status === 403) {
+      error.textContent = "That access key didn’t work. Check the key for this tree and try again.";
+      accessKey.value = "";
+    } else {
+      error.textContent = "Couldn’t add this message. Please try again.";
+    }
+  } catch {
+    error.textContent = "Couldn’t confirm your message. Check the tree before trying again.";
+  } finally {
+    setSending(compose, false);
+  }
+  error.hidden = false;
+  if (!accessKey.value) accessKey.focus();
+}
+
+messageForm.onsubmit = async event => {
+  event.preventDefault();
+  const tree = garden.trees[garden.current];
+  const sender = messageForm.elements.sender.value.trim();
+  const text = message.value.trim();
+  if (localPreview) {
+    addLocalMessage(garden, { text, sender: sender || "Anonymous" });
+    showTree(tree);
+  } else {
+    const updated = await submitSharedMessage(tree.id, text, sender);
+    if (!updated) return;
+    showTree(updated);
+  }
+  compose.close();
+  get("flowers").lastElementChild.classList.add("bloom");
+  if (!get("next").hidden) get("next").focus();
+};
+
+get("previous").onclick = () => {
+  const tree = garden.trees[garden.current];
+  openShared(tree.id, tree.number - 1);
+};
+
+get("next").onclick = async () => {
+  const tree = garden.trees[garden.current];
+  if (tree.id) await openShared(tree.id, tree.number + 1);
+  else visit(tree.next);
   get("write").focus();
 };
 
 async function start() {
-  if (localPreview) return showTree(garden.current);
+  if (localPreview) {
+    get("key-label").hidden = accessKey.disabled = true;
+    get("visibility").textContent = "Saved in this browser only.";
+    collection.querySelector(".note").textContent = "This list and your messages are saved in this browser.";
+    get("storage-warning").textContent = "Storage unavailable. Changes will be lost on reload.";
+    return visit(garden.current);
+  }
 
-  const id = new URLSearchParams(location.search).get("tree");
+  const params = new URLSearchParams(location.search);
   get("my-trees").hidden = !garden.trees.length;
   try {
     const response = await fetch("/api/config");
@@ -130,22 +247,12 @@ async function start() {
   } catch {
     // A missing configuration never grants creation access.
   }
-  if (id !== null) {
-    try {
-      const response = await fetch(`/api/trees/${encodeURIComponent(id)}`);
-      if (!response.ok) throw new Error("Tree not found");
-      openTree(garden, await response.json());
-      saveGarden(garden, warnStorage);
-    } catch {
-      get("hint").textContent = "Couldn’t open this tree. Check the link and try again.";
-      return;
-    }
-  }
-  if (garden.trees.length) return showTree(garden.current);
+  if (params.has("tree")) return openShared(params.get("tree"), Number(params.get("number") ?? 1));
+  if (garden.trees.length) return visit(garden.current);
 
   renderTree(42);
   get("hint").textContent = get("new-tree").hidden
-    ? "Open a tree link to leave a message."
+    ? "Open a tree link to read messages."
     : "Choose New tree to get started.";
 }
 

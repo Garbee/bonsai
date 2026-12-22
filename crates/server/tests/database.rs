@@ -8,17 +8,23 @@ fn feedback_survives_restart() -> Result<(), Box<dyn Error>> {
     fs::create_dir(&dir)?;
     let mut server = Command::new(env!("CARGO_BIN_EXE_server"));
     server.current_dir(&dir).env_remove("BONSAI_DATABASE_PATH");
-    assert!(server.status()?.success());
-
+    fs::create_dir(dir.join("data"))?;
     let path = dir.join("data/bonsai.sqlite");
     let db = Connection::open(&path)?;
+    db.execute_batch(
+        "CREATE TABLE feedback (id INTEGER PRIMARY KEY, message TEXT NOT NULL) STRICT;",
+    )?;
     db.execute("INSERT INTO feedback (message) VALUES (?1)", ["Thank you!"])?;
     drop(db);
 
     assert!(server.status()?.success());
+    assert!(server.status()?.success());
     let db = Connection::open(path)?;
-    let message: String = db.query_row("SELECT message FROM feedback", [], |row| row.get(0))?;
+    let message: String =
+        db.query_row("SELECT message FROM legacy_feedback", [], |row| row.get(0))?;
     assert_eq!(message, "Thank you!");
+    let count: u32 = db.query_row("SELECT count(*) FROM feedback", [], |row| row.get(0))?;
+    assert_eq!(count, 0);
     drop(db);
     fs::remove_dir_all(dir)?;
     Ok(())

@@ -1,4 +1,3 @@
--- Shared by the server and the feedback schema draft.
 CREATE TABLE IF NOT EXISTS forms (
     id INTEGER PRIMARY KEY,
     public_id TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))) CHECK (length(public_id) > 0),
@@ -8,6 +7,12 @@ CREATE TABLE IF NOT EXISTS forms (
     default_flower_limit INTEGER NOT NULL DEFAULT 25 CHECK (default_flower_limit BETWEEN 1 AND 25),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK ((recipient_mode = 'open') = (fixed_recipient IS NULL))
+) STRICT;
+
+-- Older forms stay read-only until the operator issues a key.
+CREATE TABLE IF NOT EXISTS form_keys (
+    form_id INTEGER PRIMARY KEY REFERENCES forms(id),
+    key_hash BLOB NOT NULL CHECK (length(key_hash) = 32)
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS trees (

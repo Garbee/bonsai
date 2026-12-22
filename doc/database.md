@@ -1,26 +1,49 @@
 # Bonsai database
 
-The [server initializer][server] uses the [tree schema][trees] alongside
-the original two-column feedback table. `server create-tree TITLE [LIMIT]`
-inserts an open-ended form. A trigger creates its first tree in the same
-statement. The [web server][http] permits visitors to run that operation
-only when `BONSAI_ALLOW_PUBLIC_TREE_CREATION=true`. The browser stores
-messages and rollover trees locally.
+The [server initializer][server] installs the [tree schema][trees] and
+[feedback schema][schema] in one transaction. Run `pnpm test` to exercise
+the [schema tests][tests] and [HTTP tests][http-tests] on disposable databases.
 
-The rest of this document describes the shared feedback draft. On a new
-database, load the [tree schema][trees] followed by the [feedback
-schema][schema]. Run `pnpm test` to try the [schema tests][tests] in
-memory without changing the server's SQLite file.
+## Public reads and private write access
+
+`server create-tree TITLE [LIMIT]` creates an open-ended form, its first
+tree and a key in one transaction. The CLI prints the public path and
+the key on separate lines. The [web server][http] allows `POST /api/trees`
+only when `BONSAI_ALLOW_PUBLIC_TREE_CREATION=true`. Its 201 response has
+the public path in `Location` and the private `accessKey` in the JSON body.
+
+The server generates 20 random bytes independently of the public ID and
+encodes them as 40 lowercase hexadecimal characters. It stores a BLAKE3
+hash of that text. The operator can issue a replacement with
+`server rotate-tree-key TREE_ID`. The earlier `rotate-key` spelling also
+works. Both require the public ID in the link’s `tree` parameter.
+Only the matching form’s key changes. Its rollover trees share that key,
+and keys for other public IDs keep working.
+
+| Request | Access and result |
+| --- | --- |
+| `GET /api/trees/{id}` | Public first tree, including ordered messages and sender names |
+| `GET /api/trees/{id}/{number}` | Public numbered tree, starting at 1 |
+| `POST /api/trees/{id}/messages` | Requires `Authorization: Bearer <key>`. Returns the updated tree with HTTP 201 |
+
+Send a JSON object with a nonblank `text` and an optional `sender`.
+The limits are 1,000 and 60 UTF-16 code units respectively. An omitted
+or blank sender displays as Anonymous. The [submission handler][messages]
+compares the supplied key’s hash with the form’s hash in the same write
+transaction as the insert. Missing, wrong or revoked keys return HTTP 403.
+Reading a tree never returns a key or hash. The public `writable` flag
+indicates whether the form has a key.
 
 ## One form, many trees
 
 | Table | One row represents | Identity |
 | --- | --- | --- |
 | `forms` | A feedback form, its intended recipient and its default flower limit | A stable `public_id` for sharing |
+| `form_keys` | The current key hash for one form and all its trees | The form ID |
 | `trees` | One tree in the form's history, with its own seed, limit and freeze time | A form and a tree number, starting at 1 |
 | `feedback` | One message and its flower, with an optional sender name | A tree and a position, starting at 1 |
 
-Each table also has an integer primary key for internal references.
+Each table has an integer primary key for internal references.
 Timestamps default to UTC. A form starts with one empty tree.
 
 Each tree gets a random unsigned 32-bit `seed` when it is created, including
@@ -35,6 +58,8 @@ the resulting list of flower locations.
 | `group` | Team or community name | Must be null |
 | `open` | Must be null | Contributor supplies a name for each message |
 
+The web app uses the tree title as the recipient for open-ended messages.
+The schema also allows a contributor to name a specific recipient.
 Open-ended messages share one tree even when they name different people.
 The `flowers` view resolves the recipient in all three modes. Both renderers
 use the same positions, so switching between 2D and 3D keeps each flower
@@ -46,7 +71,9 @@ Enable `PRAGMA foreign_keys = ON` and `PRAGMA recursive_triggers = ON` on
 every connection. The latter makes the delete guards apply to SQLite's
 `REPLACE` operation too.
 
-Create a form and keep the returned identifier for its public link.
+For a database fixture, create a form and keep its public identifier.
+Direct SQL bypasses the HTTP access check. A form inserted this way
+stays read-only on the web until the operator runs `rotate-tree-key`.
 
 ```sql
 INSERT INTO forms (title, recipient_mode, fixed_recipient, default_flower_limit)
@@ -82,20 +109,24 @@ ORDER BY position;
 - Submissions are append-only, including on growing trees. If moderation or
   removal is needed, decide how a hidden flower affects its position and the
   point at which a tree freezes.
-- Names are display text. Form ownership, sign-in and access permissions
-  remain open product decisions. A public ID identifies a form and confers
-  no management rights.
+- Names are display text. Anyone with a link’s current key can post to
+  its growing tree. Rotating that key revokes access for its holders.
 
-## Moving beyond the starter table
+## Upgrading an older database
 
-The starter `feedback(id, message)` rows contain no form or recipient.
-Before switching startup to this schema, map any existing messages to a
-chosen form and import them in ID order through the submission statement.
-Verify the row count and tree positions before retiring the original table.
+The initializer renames the original `feedback(id, message)` table to
+`legacy_feedback`. Its rows have no form or recipient and stay private.
+Public lookups leave the database untouched. Older forms remain readable
+and need a key from `rotate-tree-key` before accepting shared messages.
+Existing browser-only messages stay in local private copies under
+**My trees**. The browser stores just a bookmark and last seen count for
+each shared tree it opens.
 
 [schema]: ../crates/server/sql/schema.sql
 [trees]: ../crates/server/sql/trees.sql
 [http]: ../crates/server/src/http.rs
+[http-tests]: ../test/server.test.js
+[messages]: ../crates/server/src/messages.rs
 [server]: ../crates/server/src/main.rs
 [submit]: ../crates/server/sql/submit_feedback.sql
 [tests]: ../crates/server/tests/schema.rs

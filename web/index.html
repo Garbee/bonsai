@@ -70,6 +70,7 @@
     </div>
 
     <div class="actions">
+      <button id="previous" hidden><span aria-hidden="true">←</span> Previous tree</button>
       <button class="primary" id="write" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 16C3 8 11 3 21 2c-.4 4-1.3 7-3 9h-4l2 1.8C13 16 10 17 6 17m-4 5Q7 13 14 8"/>
@@ -78,7 +79,7 @@
       </button>
       <button class="primary" id="next" hidden>View next tree <span aria-hidden="true">→</span></button>
       <p id="hint" role="status"></p>
-      <p id="storage-warning" role="alert" hidden>Storage unavailable. Changes will be lost on reload.</p>
+      <p id="storage-warning" role="alert" hidden>This browser can’t save your tree list.</p>
     </div>
   </main>
 
@@ -86,7 +87,7 @@
     <button class="close" aria-label="Close">×</button>
     <h2 id="collection-title">My trees</h2>
     <div id="trees"></div>
-    <p class="note">This list and your messages are saved in this browser.</p>
+    <p class="note">This list stays in your browser. Anyone with a shared link can read that tree’s messages.</p>
   </dialog>
 
   <dialog id="plant" aria-labelledby="plant-title">
@@ -99,23 +100,46 @@
       <label>Flower limit
         <input name="limit" type="number" min="1" max="25" value="25" required>
       </label>
-      <p class="note">Anyone with the link can see the tree name. Messages stay in this browser.</p>
+      <p class="note">Anyone with the link can read the messages. Each new tree gets its own private key for adding messages.</p>
       <p id="plant-error" role="alert" hidden>Couldn’t create a tree. Try refreshing the page.</p>
       <button class="primary">Create tree</button>
     </form>
   </dialog>
 
+  <dialog id="created" aria-labelledby="created-title" closedby="none">
+    <h2 id="created-title">Your tree is ready</h2>
+    <div class="share-row">
+      <strong>Public link</strong>
+      <button data-copy="public-link">Copy link</button>
+    </div>
+    <code id="public-link"></code>
+    <p class="note">Anyone with this link can read the messages.</p>
+    <div class="share-row">
+      <strong>Private access key</strong>
+      <button data-copy="private-key">Copy key</button>
+    </div>
+    <code id="private-key"></code>
+    <p class="note">Save this key now. It’s shown only once and works only for this link, even when the tree fills up. Share it separately with contributors.</p>
+    <p id="copy-status" role="status"></p>
+    <button class="primary" id="open-tree">Open tree</button>
+  </dialog>
+
   <dialog id="compose" aria-labelledby="compose-title">
     <button class="close" aria-label="Close">×</button>
     <h2 id="compose-title">Leave a message</h2>
-    <form>
+    <form method="dialog">
       <label>Message
         <textarea name="message" rows="4" placeholder="What are you grateful for?" required maxlength="1000" autofocus></textarea>
       </label>
       <label>Your name <span>(optional)</span>
         <input name="sender" maxlength="60" placeholder="Anonymous">
       </label>
-      <p class="note">Saved in this browser only.</p>
+      <label id="key-label">Access key
+        <input name="accessKey" type="password" placeholder="Paste the key from the tree creator"
+               required autocomplete="off" spellcheck="false" autocapitalize="none">
+      </label>
+      <p class="note" id="visibility">Anyone with the link can read your message and name.</p>
+      <p id="message-error" role="alert" hidden></p>
       <button class="primary">Add flower</button>
     </form>
   </dialog>

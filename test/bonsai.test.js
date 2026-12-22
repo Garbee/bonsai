@@ -117,12 +117,12 @@ test("foliage hides both the petals and the click target until the tree turns", 
 });
 
 test("the offline sample, manual creation and rollover each draw a seed exactly once", () => {
-  const { loadGarden, newTree, addMessage, saveGarden } = preview();
+  const { loadGarden, newTree, addLocalMessage, saveGarden } = preview();
   assert.equal(loadGarden(undefined, true).trees[0].seed, 0);
   const garden = loadGarden();
   assert.equal(garden.trees[0].seed, 0);
   garden.current = garden.trees.push(newTree("Test", 1)) - 1;
-  addMessage(garden, { text: "Thanks!", sender: "Pat" });
+  addLocalMessage(garden, { text: "Thanks!", sender: "Pat" });
   saveGarden(garden);
   const { trees } = loadGarden();
   assert.equal(trees[1].seed, 1);
@@ -142,18 +142,41 @@ test("upgrading a garden preserves saved seeds and message order", () => {
   assert.deepEqual(loadGarden(), upgraded);
 });
 
-test("the web preview waits for a tree link and preserves messages when reopened", () => {
-  const { loadGarden, openTree, addMessage, saveGarden } = preview();
+test("shared trees remember only a bookmark and the last seen flower count", () => {
+  const { loadGarden, rememberTree, saveGarden } = preview();
   const garden = loadGarden();
   assert.equal(garden.trees.length, 0);
-  const tree = { id: "first", title: "Thanks", seed: 42, limit: 1 };
-  openTree(garden, tree);
-  addMessage(garden, { text: "Thanks!", sender: "Pat" });
+  const tree = { id: "first", title: "Thanks", seed: 42, limit: 1, number: 1, messages: [] };
+  rememberTree(garden, tree);
+  rememberTree(garden, { ...tree, messages: [{ text: "Thanks!", sender: "Pat" }] });
+  rememberTree(garden, { ...tree, number: 2 });
   saveGarden(garden);
-  const saved = loadGarden();
-  openTree(saved, tree);
-  assert.equal(saved.trees.length, 2);
-  assert.equal(saved.trees[saved.current].seed, 42);
-  assert.equal(saved.trees[0].messages[0].text, "Thanks!");
-  assert.equal(saved.trees[saved.trees[0].next].number, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(loadGarden())), {
+    current: 1,
+    trees: [
+      { id: "first", title: "Thanks", limit: 1, number: 1, count: 1 },
+      { id: "first", title: "Thanks", limit: 1, number: 2, count: 0 },
+    ],
+  });
+});
+
+test("upgrading private messages keeps their local rollover separate from the shared link", () => {
+  const tree = { id: "first", title: "Thanks", seed: 42, limit: 1, number: 1 };
+  const old = { current: 0, trees: [
+    { ...tree, messages: [{ text: "Private", sender: "Pat" }], next: 1 },
+    { title: "Thanks", seed: 10, limit: 1, number: 2, messages: [] },
+    { ...tree, id: "second", messages: [] },
+  ] };
+  const { loadGarden, rememberTree, saveGarden } = preview(JSON.stringify(old));
+  const garden = loadGarden();
+  assert.equal(garden.trees[0].id, undefined);
+  assert.equal(garden.trees[garden.trees[0].next].seed, 10);
+  assert.equal(garden.trees[2].id, "second");
+  assert.equal(garden.trees[2].messages, undefined);
+  rememberTree(garden, { ...tree, messages: [] });
+  assert.equal(garden.current, 3);
+  assert.equal(garden.trees[3].count, 0);
+  saveGarden(garden);
+  assert.deepEqual(loadGarden(), garden);
+  assert.equal(loadGarden().trees[0].messages[0].text, "Private");
 });

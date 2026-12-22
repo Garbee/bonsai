@@ -8,7 +8,7 @@ use std::{
 use axum::{
     Router,
     body::to_bytes,
-    extract::{Request, State},
+    extract::{Path as Params, Request, State},
     http::{HeaderValue, StatusCode, Uri, header},
     middleware,
     response::{IntoResponse, Response},
@@ -17,7 +17,7 @@ use axum::{
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::spawn_blocking};
 
-use crate::{DEFAULT_LIMIT, NewTree, read_tree};
+use crate::{DEFAULT_LIMIT, KEY_BYTES, NewTree, messages::Message, read_tree};
 
 #[derive(Clone)]
 struct App {
@@ -38,7 +38,9 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
             "/api/trees",
             post(create_tree).get(|| async { StatusCode::NOT_FOUND }),
         )
-        .route("/api/trees/{id}", get(show_tree))
+        .route("/api/trees/{id}", get(first_tree))
+        .route("/api/trees/{id}/{number}", get(show_tree))
+        .route("/api/trees/{id}/messages", post(add_message))
         .fallback(get(asset))
         .layer(middleware::map_response(
             |mut response: Response| async move {
@@ -99,14 +101,26 @@ async fn config(State(app): State<App>) -> impl IntoResponse {
     )
 }
 
-async fn show_tree(State(app): State<App>, uri: Uri) -> Result<impl IntoResponse, StatusCode> {
-    let id = uri.path().rsplit('/').next().unwrap_or_default();
-    if id.len() != 32 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+fn valid_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+async fn first_tree(
+    app: State<App>,
+    Params(id): Params<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    show_tree(app, Params((id, 1))).await
+}
+
+async fn show_tree(
+    State(app): State<App>,
+    Params((id, number)): Params<(String, u32)>,
+) -> Result<impl IntoResponse, StatusCode> {
+    if !valid_id(&id) || number == 0 {
         return Err(StatusCode::NOT_FOUND);
     }
 
-    let id = id.to_owned();
-    let tree = spawn_blocking(move || read_tree(&app.database, &id))
+    let tree = spawn_blocking(move || read_tree(&app.database, &id, number))
         .await
         .map_err(internal_error)?
         .map_err(internal_error)?
@@ -123,14 +137,52 @@ async fn create_tree(
     }
 
     let tree = parse_tree(request).await.ok_or(StatusCode::BAD_REQUEST)?;
-    let link = spawn_blocking(move || tree.create(&app.database))
+    let created = spawn_blocking(move || tree.create(&app.database))
         .await
         .map_err(internal_error)?
         .map_err(internal_error)?;
-    Ok((StatusCode::CREATED, [(header::LOCATION, link)]))
+    Ok((
+        StatusCode::CREATED,
+        [(header::LOCATION, created.link)],
+        [(header::CONTENT_TYPE, "application/json")],
+        json!({ "accessKey": created.access_key }).to_string(),
+    ))
 }
 
-async fn parse_tree(request: Request) -> Option<NewTree> {
+async fn add_message(
+    State(app): State<App>,
+    Params(id): Params<String>,
+    request: Request,
+) -> Result<impl IntoResponse, StatusCode> {
+    if !valid_id(&id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let key = request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("Bearer"))
+        .map(|(_, key)| key)
+        .filter(|key| key.len() == 2 * KEY_BYTES && key.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or(StatusCode::FORBIDDEN)?;
+    let hash = blake3::hash(key.as_bytes());
+    let message = parse_message(request)
+        .await
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    let tree = spawn_blocking(move || message.submit(&app.database, &id, hash))
+        .await
+        .map_err(internal_error)?
+        .map_err(internal_error)?
+        .ok_or(StatusCode::FORBIDDEN)?;
+    Ok((
+        StatusCode::CREATED,
+        [(header::CONTENT_TYPE, "application/json")],
+        tree,
+    ))
+}
+
+async fn parse_json(request: Request, limit: usize) -> Option<Value> {
     let content_type = request.headers().get(header::CONTENT_TYPE)?.to_str().ok()?;
     if !content_type
         .split(';')
@@ -141,13 +193,39 @@ async fn parse_tree(request: Request) -> Option<NewTree> {
         return None;
     }
 
-    // Preserve the API's 1024 UTF-16 unit limit while bounding the incoming UTF-8 bytes.
-    let bytes = to_bytes(request.into_body(), 3 * 1024).await.ok()?;
+    // Bound the incoming UTF-8 bytes as well as the decoded UTF-16 units.
+    let bytes = to_bytes(request.into_body(), 3 * limit).await.ok()?;
     let body = str::from_utf8(&bytes).ok()?;
-    if body.encode_utf16().count() > 1024 {
+    if body.encode_utf16().count() > limit {
         return None;
     }
-    let value: Value = serde_json::from_str(body).ok()?;
+    serde_json::from_str(body).ok()
+}
+
+async fn parse_message(request: Request) -> Option<Message> {
+    // Leave room for JSON escaping of the message and sender.
+    let value = parse_json(request, 8192).await?;
+    let text = value.get("text")?.as_str()?.trim();
+    let sender = match value.get("sender") {
+        None => "",
+        Some(name) => name.as_str()?.trim(),
+    };
+    if text.is_empty()
+        || text.contains('\0')
+        || text.encode_utf16().count() > 1000
+        || sender.contains('\0')
+        || sender.encode_utf16().count() > 60
+    {
+        return None;
+    }
+    Some(Message {
+        text: text.to_owned(),
+        sender: (!sender.is_empty()).then(|| sender.to_owned()),
+    })
+}
+
+async fn parse_tree(request: Request) -> Option<NewTree> {
+    let value = parse_json(request, 1024).await?;
     let title = value.get("title")?.as_str()?;
     let limit = match value.get("limit") {
         None => DEFAULT_LIMIT,

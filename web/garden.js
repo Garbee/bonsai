@@ -27,23 +27,37 @@ function loadGarden(onError, localPreview = false) {
     return empty();
   }
   if (!garden && !localPreview) return empty();
-  if (garden && garden.trees.every(tree => tree.seed != null)) return garden;
-
-  // Persist the first seed immediately, including when upgrading older trees.
+  let changed = !garden;
   garden ??= empty();
-  for (const tree of garden.trees) tree.seed ??= newSeed();
-  saveGarden(garden, onError);
+  garden.trees.forEach((tree, index) => {
+    // Older versions kept messages on the public link's local copy. Preserve
+    // those trees and their rollover indices without ever uploading a draft.
+    if (tree.id && tree.messages && !localPreview) {
+      const bookmark = { id: tree.id, title: tree.title, limit: tree.limit, number: 1 };
+      if (tree.messages.length) {
+        delete tree.id;
+        garden.trees.push(bookmark);
+      } else {
+        garden.trees[index] = bookmark;
+      }
+      changed = true;
+    }
+    if (!tree.id && tree.seed == null) {
+      tree.seed = newSeed();
+      changed = true;
+    }
+  });
+  if (changed) saveGarden(garden, onError);
   return garden;
 }
 
-function openTree(garden, tree) {
-  const index = garden.trees.findIndex(saved => saved.id === tree.id);
-  garden.current = index === -1
-    ? garden.trees.push({ ...tree, number: 1, messages: [] }) - 1
-    : index;
+function rememberTree(garden, { id, title, limit, number, messages }) {
+  const index = garden.trees.findIndex(tree => tree.id === id && tree.number === number);
+  garden.current = index === -1 ? garden.trees.length : index;
+  garden.trees[garden.current] = { id, title, limit, number, count: messages.length };
 }
 
-function addMessage(garden, message) {
+function addLocalMessage(garden, message) {
   const tree = garden.trees[garden.current];
   tree.messages.push(message);
   if (tree.messages.length === tree.limit) {

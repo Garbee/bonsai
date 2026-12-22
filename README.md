@@ -1,8 +1,8 @@
 # Bonsai
 
 Bonsai turns meaningful feedback into a flowering bonsai tree. Each
-message adds one flower. The server stores tree details in SQLite.
-Messages and the **My trees** list stay in each browser.
+message adds one flower. Anyone with a tree link can read its messages.
+Adding a message requires that tree’s private access key.
 
 ## Create a tree
 
@@ -15,14 +15,39 @@ pnpm start create-tree "Gratitude Tree" 10
 pnpm dev
 ```
 
-The `create-tree` command prints a path starting with `/?tree=`. Append
-it to `http://127.0.0.1:5173` to open the tree. The flower limit is optional
-and defaults to 25. Run the command again to create another tree.
+The first line from `create-tree` is the public path starting with `/?tree=`.
+Append it to `http://127.0.0.1:5173` to open the tree locally. The second
+line contains the private access key. **Save the key now.** The server
+stores only its hash. The flower limit is optional and defaults to 25.
 
-Anyone with the link can see the same tree name, branches and flower limit.
-Choose **Leave a message** to add a bloom, then select the flower to read
-it. Use **My trees** to revisit trees opened in this browser. To try a
-sample tree offline, open [the preview](web/index.html) directly.
+Share the public link with readers. Send the key separately to contributors.
+Choose **Leave a message** and enter the key each time you add a flower.
+Anyone with the link can select the flower to read the message and sender
+name. Refresh to see messages from other people.
+
+**My trees** remembers links in this browser. Messages from older versions
+stay in read-only private copies in that browser. Opening
+[the offline preview](web/index.html) directly still uses local storage
+and a sample tree without a key.
+
+## Replace one tree’s access key
+
+Each tree you create gets its own key. To replace a lost or leaked key,
+the server operator uses the 32-character `TREE_ID` after `?tree=` in
+that tree’s link. Leave out any `&number=` suffix.
+
+```sh
+pnpm start rotate-tree-key TREE_ID
+```
+
+The new key applies only to that public link, including its rollover
+trees. The previous key stops working immediately. Other public links
+keep their own keys. All links and messages stay the same.
+
+Use the same command to issue the first key for an older tree. Until
+then, that tree is read-only.
+
+## View the tree
 
 Switch on **3D view** to turn the tree. Drag left or right, use the buttons
 beside the pot, or focus the tree and use the arrow keys. Press **Home**
@@ -55,6 +80,10 @@ to change it, for example `./server serve 127.0.0.1:8080`. Use
 persistent location across deployments. By default it lives at
 `data/bonsai.sqlite` under the working directory.
 
+For public deployments, serve the app over HTTPS through a reverse proxy.
+Keep the Authorization header and creation response out of logs. Use
+`./server rotate-tree-key TREE_ID` on the host to replace a key.
+
 Rebuild the binary after editing assets. During development, restart
 `pnpm dev` to pick up changes. Register new files in the
 [asset list](crates/server/src/http.rs).
@@ -72,6 +101,8 @@ Only the exact value `true` enables public creation. Otherwise the button
 stays hidden and the server rejects `POST /api/trees` with HTTP 403.
 Restart without the variable to turn creation off. Existing links, the
 server command and automatic rollover keep working in either mode.
+**New tree** shows the public link and the private key separately after
+creation. Enabling public creation still requires a key for every message.
 
 ## How trees grow
 
@@ -84,15 +115,15 @@ message or resizing the window leaves earlier flowers unchanged. Older
 trees get their seed on the first visit.
 
 You set the flower limit for each tree, up to **25 flowers**. As soon as the
-last flower blooms, the browser freezes the tree and automatically starts
-a new one locally. For example, with a limit of 10 flowers, the tenth
+last flower blooms, the server freezes the tree and automatically starts
+a new one under the same form and key. With a limit of 10 flowers, the tenth
 message completes the first tree. The eleventh adds the first flower to
 the next tree.
 
 ## Who is the feedback for?
 
-The [SQLite feedback draft](doc/database.md) covers three recipient modes
-for shared feedback, flower positions and automatic rollover.
+The [SQLite schema](doc/database.md) supports three recipient modes.
+The web app addresses messages to the named tree.
 
 - **One person** — Collect notes of appreciation for someone specific.
 - **A group** — Invite people to share feedback with an entire team or community.
@@ -103,12 +134,12 @@ for shared feedback, flower positions and automatic rollover.
 pnpm installs the pinned Rust toolchain and the crates in `Cargo.lock`.
 The server builds SQLite from source. Run `pnpm start` without arguments
 to initialize the database and exit. This creates or opens
-`data/bonsai.sqlite`, ensures the form, tree and starter feedback tables
-exist and preserves existing messages. Set `BONSAI_DATABASE_PATH` to use
+`data/bonsai.sqlite` and sets up the shared feedback tables. Older starter
+rows without a form stay private in `legacy_feedback`. Set `BONSAI_DATABASE_PATH` to use
 another file. Use the same path for the CLI and web server. Relative paths
 use the process's working directory.
 
 Use `pnpm run lint` to check the server. Run `pnpm test` for the server,
-schema draft, tree generation and browser storage tests. Add Rust dependencies
+schema, tree generation and browser storage tests. Add Rust dependencies
 with `pnpm --dir crates/server add crate:<name>` after following the
 [dependency review process](doc/ddr/README.md).
