@@ -62,18 +62,23 @@ checks the embedded version against `BUILD_VERSION`. It uploads the verified
 archive for three days and returns its SHA-256 digest. Ordinary CI runs
 leave `version` empty and do not upload artifacts.
 
+## Draft a server release
+
+Run [Draft server release][release] in GitHub Actions on `main`. Enter a
+version newer than the last stable tag, without the `v` prefix. For example,
+`1.2.3` creates `v1.2.3`. After a successful Linux x64 build, the workflow
+pushes the annotated tag for the selected commit and attaches the `server`
+binary to a draft with empty release notes. The tag is visible immediately.
+Review the draft and publish it manually when ready.
+
 ## Preview the next release
 
-Run `pnpm release:preview` on a complete checkout with tags. The
-[release preview workflow][preview] runs the same calculation on the
-selected ref and writes a summary. It also returns `version` and
-`candidate` to calling workflows. Neither path creates a branch, tag,
-release, or publication.
+Run `pnpm release:preview` on a complete checkout with tags to calculate
+the next version and preview notes locally. This command is read-only.
 
 - Use `pnpm release:preview --json` to inspect the base, changes, review
   items, version, candidate tag, and notes.
-- Use `--graduate` or the workflow's `graduate` input to preview the
-  first 1.0.0 release, even with no active bump.
+- Use `--graduate` to preview the first 1.0.0 release, even with no active bump.
 - Review inferred runtime updates and trailerless reverts of shipped
   changes. The preview does not check PR approvals or active trains.
 
@@ -165,5 +170,5 @@ inputs, skip its checks and leave its release branch and QA approval alone.
 [security]: ../.github/workflows/security.yml
 [validate]: ../.github/workflows/_validate.yml
 [build]: ../.github/workflows/_build.yml
-[preview]: ../.github/workflows/release.yml
+[release]: ../.github/workflows/release.yml
 [example]: release-example.md

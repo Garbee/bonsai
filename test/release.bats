@@ -20,6 +20,26 @@ change() {
     git commit -qm "doc: add $2" -m "$(printf 'Version-Bump: %s\nChangelog: %s' "$1" "$2")"
 }
 
+@test "server tags identify each build and preserve the preview baseline" {
+    bash etc/release/tag.sh v1.2.0
+    [ "$(git rev-parse 'v1.2.0^{commit}')" = "$base" ]
+    change Minor shipped
+    bash etc/release/tag.sh v1.10.0
+    [ "$(git rev-parse 'v1.10.0^{commit}')" = "$(git rev-parse HEAD)" ]
+    change Patch next
+    preview --json | jq -e '.previous == "v1.10.0" and .version == "1.10.1" and .notes == ["next"]'
+}
+
+@test "reject malformed, repeated and older server versions without changing tags" {
+    bash etc/release/tag.sh v1.2.3
+    refs=$(git show-ref)
+    for tag in v1.2 v1.2.04 v1.2.3 v1.2.2; do
+        run bash etc/release/tag.sh "$tag"
+        [ "$status" -ne 0 ]
+    done
+    [ "$refs" = "$(git show-ref)" ]
+}
+
 @test "no change, initial Patch, pre-1.0 Major and graduation" {
     preview --json | jq -e '.version == null'
     preview --graduate --json | jq -e '.version == "1.0.0"'

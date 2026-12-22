@@ -3,7 +3,7 @@
 Run `pnpm exec bats test/train.bats` to exercise the [example train][train]
 in disposable repositories. The tests push to a local bare Git repository
 and substitute a local command for GitHub Releases. They need no GitHub
-credentials. The [preview][preview] remains read-only.
+credentials. The [local preview][preview] remains read-only.
 
 ## Enable a sandbox repository
 
@@ -56,7 +56,7 @@ outside the example. Queue and branch checks occur before the push and
 cannot lock GitHub's merge queue across that push.
 
 [train]: release-lifecycle.md#example-train
-[preview]: ../.github/workflows/release.yml
+[preview]: versioning.md#preview-the-next-release
 [history]: version-calculation.md#read-the-release-tags
 [candidate]: ../.github/workflows/candidate.yml
 [stabilize]: ../.github/workflows/stabilize.yml

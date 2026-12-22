@@ -1,41 +1,29 @@
-name: Release preview
+name: Draft server release
+run-name: Draft server release v${{ inputs.version }}
 
 on:
   workflow_dispatch:
     inputs:
-      graduate:
-        description: Preview the first 1.0.0 release
-        type: boolean
-        default: false
-  workflow_call:
-    inputs:
-      graduate:
-        description: Preview the first 1.0.0 release
-        type: boolean
-        default: false
-    outputs:
       version:
-        description: Proposed stable version, empty when no release is due
-        value: ${{ jobs.preview.outputs.version }}
-      candidate:
-        description: Next available candidate tag
-        value: ${{ jobs.preview.outputs.candidate }}
+        description: Version number without the v prefix (e.g. 1.2.3)
+        type: string
+        required: true
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: release-preview-${{ github.ref }}
+  group: server-release
   cancel-in-progress: false
 
 jobs:
-  preview:
-    name: Calculate version and preview notes
+  release:
+    name: Build and draft the Linux x64 server release
     runs-on: ubuntu-slim
     timeout-minutes: 15
-    outputs:
-      version: ${{ steps.plan.outputs.version }}
-      candidate: ${{ steps.plan.outputs.candidate }}
+    permissions:
+      contents: write # Push the tag and create the draft release.
+    env:
+      TAG: v${{ inputs.version }}
     steps:
       - name: Check out history and release tags
         uses: actions/checkout@v7.0.1
@@ -44,8 +32,14 @@ jobs:
           persist-credentials: false
       - name: Set up repository tools
         uses: $/.github/actions/setup
-      - name: Write the release preview to the run summary
-        id: plan
+      - name: Prepare the annotated release tag
+        run: pnpm exec bash etc/release/tag.sh "${TAG:?}"
+      - name: Build the Linux x64 server
+        run: pnpm run build --release --bin server
+      - name: Push the tag and attach the server to a draft release
         env:
-          GRADUATE: ${{ inputs.graduate }}
-        run: pnpm --silent run release:preview --github >> "${GITHUB_STEP_SUMMARY:?}"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          pnpm exec git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "refs/tags/$TAG"
+          pnpm exec gh release create "$TAG" target/release/server --verify-tag --draft --title "$TAG" --notes ""
