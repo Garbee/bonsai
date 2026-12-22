@@ -24,6 +24,36 @@ Choose **Leave a message** to add a bloom, then select the flower to read
 it. Use **My trees** to revisit trees opened in this browser. To try a
 sample tree offline, open [the preview](web/index.html) directly.
 
+## Deploy one binary
+
+Build for the target operating system and CPU. The existing `rusqlite`
+dependency uses a C compiler on the build machine to compile SQLite from
+source. Rust embeds the web files directly.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build --release
+```
+
+Copy `target/release/server` to the host. It includes the web assets and
+SQLite engine. The host needs no Node.js, pnpm, Rust toolchain or `web/`
+directory. Run both commands from the same working directory.
+
+```sh
+./server create-tree "Gratitude Tree" 10
+./server serve
+```
+
+The server listens on `127.0.0.1:5173` by default. Pass a listen address
+to change it, for example `./server serve 127.0.0.1:8080`. Use
+`BONSAI_DATABASE_PATH` for both commands to keep the SQLite file in a
+persistent location across deployments. By default it lives at
+`data/bonsai.sqlite` under the working directory.
+
+Rebuild the binary after editing assets. During development, restart
+`pnpm dev` to pick up changes. Register new files in the
+[asset list](crates/server/src/http.rs).
+
 ## Allow public tree creation
 
 Set `BONSAI_ALLOW_PUBLIC_TREE_CREATION=true` when starting the web server

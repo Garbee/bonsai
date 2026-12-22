@@ -95,7 +95,7 @@ Verify the row count and tree positions before retiring the original table.
 
 [schema]: ../crates/server/sql/schema.sql
 [trees]: ../crates/server/sql/trees.sql
-[http]: ../crates/server/http.js
+[http]: ../crates/server/src/http.rs
 [server]: ../crates/server/src/main.rs
 [submit]: ../crates/server/sql/submit_feedback.sql
 [tests]: ../crates/server/tests/schema.rs

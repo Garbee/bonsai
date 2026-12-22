@@ -29,7 +29,7 @@
     "ci:archive": "bash etc/ci/archive.sh",
     "ci:packages": "bash etc/ci/packages.sh",
     "ddr": "adrs -C doc/ddr",
-    "dev": "cargo build --frozen --bin server && node crates/server/http.js",
+    "dev": "cargo run --frozen --bin server -- serve",
     "lint": "cargo fmt --all --check && cargo clippy --frozen --workspace --all-targets -- -D warnings",
     "postinstall": "sh etc/git/install.sh",
     "release:build": "bash etc/release/build.sh",
