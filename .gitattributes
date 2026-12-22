@@ -22,4 +22,4 @@
 
 # Generated files
 /pnpm-lock.yaml linguist-generated
-Cargo-lock linguist-generated
+/Cargo.lock linguist-generated

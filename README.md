@@ -19,3 +19,27 @@ last flower blooms, Bonsai freezes the tree and automatically starts a new one.
 
 For example, with a limit of 10 flowers, the tenth message completes the first
 tree. The eleventh adds the first flower to the next tree.
+
+The [SQLite schema draft](doc/database.md) covers all three recipient modes,
+flower positions and automatic rollover. Run `pnpm test` to exercise the
+draft in isolation. Server startup still uses the starter table.
+
+## Initialize the server database
+
+From the repository root, run the following with pnpm and a C compiler
+available. pnpm installs the pinned Rust toolchain and the crates in
+`Cargo.lock`. The server builds SQLite from source.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm start
+```
+
+The `server` binary creates or opens `data/bonsai.sqlite`, ensures the
+`feedback` table exists, then exits. Running it again preserves existing
+messages. Set `BONSAI_DATABASE_PATH` to choose a different file on persistent
+storage. Relative paths use the process's working directory.
+
+Use `pnpm run lint` and `pnpm test` to check the server. Add Rust dependencies
+with `pnpm --dir crates/server add crate:<name>` after following the
+[dependency review process](doc/ddr/README.md).
