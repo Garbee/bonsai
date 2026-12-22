@@ -1,0 +1,30 @@
+name: Stabilize release
+
+on:
+  # A merged revert must invalidate the current candidate before the next schedule.
+  push:
+    branches: [main]
+    paths: ['**']
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Current candidate tag for a requested fix
+        type: string
+      commits:
+        description: Space-separated full main commit IDs, blank to check only reverts
+        type: string
+
+permissions: {}
+
+jobs:
+  stabilize:
+    name: Apply reverts and compatible fixes
+    if: ${{ vars.RELEASE_EXAMPLE == 'enabled' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write # Update release refs and GitHub Releases.
+      pull-requests: read # Check for queued changes before stable tagging.
+    uses: $/.github/workflows/_train.yml
+    with:
+      operation: stabilize
+      candidate: ${{ inputs.candidate || '' }}
+      commits: ${{ inputs.commits || '' }}

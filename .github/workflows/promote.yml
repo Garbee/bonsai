@@ -1,0 +1,39 @@
+name: Promote release
+run-name: Promote ${{ inputs.candidate }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Exact candidate tag approved for stable publication
+        required: true
+        type: string
+
+concurrency:
+  group: promote-${{ inputs.candidate }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  approve:
+    name: Approve ${{ inputs.candidate }}
+    if: ${{ vars.RELEASE_EXAMPLE == 'enabled' && github.ref == 'refs/heads/main' }}
+    environment: release-qa
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - name: Record approved candidate
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: echo "Approved ${CANDIDATE:?}" >> "${GITHUB_STEP_SUMMARY:?}"
+  promote:
+    name: Recheck and publish approved candidate
+    needs: approve
+    permissions:
+      contents: write # Update release refs and GitHub Releases.
+      pull-requests: read # Check for queued changes before stable tagging.
+    uses: $/.github/workflows/_train.yml
+    with:
+      operation: promote
+      candidate: ${{ inputs.candidate }}

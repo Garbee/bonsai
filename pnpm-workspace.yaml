@@ -1,0 +1,46 @@
+# `pnpm install` also installs the Rust toolchain rust-toolchain.toml names and vendors the crates
+# Cargo.lock locks.
+cargo:
+  enabled: true
+
+engineStrict: true
+strictPeerDependencies: true
+blockExoticSubdeps: true
+strictDepBuilds: true
+
+trustPolicy: no-downgrade
+
+# Wait three days (in minutes) before resolving new dependency releases.
+# We wait 3 days to give extra time for reviews and analysis.
+minimumReleaseAge: 4320
+
+# Retry registry requests after 2, 4, 8, 16, and 30 seconds.
+fetchRetries: 5
+fetchRetryFactor: 2
+fetchRetryMintimeout: 2000
+fetchRetryMaxtimeout: 30000
+
+# ShellCheck publishes both gzip and xz archives for the same platforms.
+ghReleaseTools:
+  koalaman/shellcheck:
+    asset: shellcheck-{{.Version}}.{{.OS}}.{{.Arch}}.tar.gz
+    replacements:
+      amd64: x86_64
+      arm64: aarch64
+    files:
+      - name: shellcheck
+        src: shellcheck-{{.Version}}/shellcheck
+    overrides:
+      - goos: windows
+        asset: shellcheck-{{.Version}}.zip
+        format: zip
+        files:
+          - name: shellcheck
+            src: shellcheck.exe
+  # OpenTofu publishes tarballs and ZIPs with an unprefixed version.
+  opentofu/opentofu:
+    asset: tofu_{{trimV .Version}}_{{.OS}}_{{.Arch}}.zip
+    format: zip
+    files:
+      - name: tofu
+        src: tofu

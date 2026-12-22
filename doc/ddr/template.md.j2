@@ -1,0 +1,113 @@
+---
+number: {{ number }}
+title: '{{ title | replace("'", "''") }}'
+status: {{ status | lower }}
+date: {{ date }}
+package: "" # Exact identifier, including scope or namespace
+source: "" # binary, npm, cargo, git, etc.
+source_url: "" # Registry entry or upstream release
+version: "" # Exact version or commit reviewed
+scope: "" # development, build, runtime, etc.
+license: "" # Direct package's SPDX expression
+license_review: pending # pending, approved, or blocked for this use
+owner: ""
+{% if links %}links:
+{% for link in links %}  - target: {{ link.target }}
+    kind: {{ link.kind | lower | replace(" ", "") }}
+{% endfor %}{% endif %}{% if decision_makers %}decision-makers:
+{% for dm in decision_makers %}  - '{{ dm | replace("'", "''") }}'
+{% endfor %}{% endif %}{% if consulted %}consulted:
+{% for c in consulted %}  - '{{ c | replace("'", "''") }}'
+{% endfor %}{% endif %}{% if informed %}informed:
+{% for i in informed %}  - '{{ i | replace("'", "''") }}'
+{% endfor %}{% endif %}{% if tags %}tags:
+{% for tag in tags %}  - '{{ tag | replace("'", "''") }}'
+{% endfor %}{% endif %}---
+
+# {{ title }}
+
+## Context and Problem Statement
+
+What fails or takes too much work today? Give a concrete example and the
+outcome we need. Where will we use this dependency?
+
+### Cost of building and maintaining it ourselves
+
+Walk through the simplest in-house solution. Which edge cases, platform
+differences, or changing specifications make it difficult? What would we
+need to test, monitor, and maintain over time?
+
+### Overlap with approved dependencies
+
+Run `pnpm ddr list` and review approved dependencies that solve a similar
+problem. Link their DDRs and describe which requirements they already meet.
+If none overlap, record what you checked.
+
+What capability is missing? Could we meet the need by configuring or
+combining approved dependencies? If overlap remains, explain why we need
+both packages or how we will retire the one being replaced.
+
+## Considered Options
+
+* Proposed dependency — Which requirements does it meet, and at what cost?
+* Existing tools or an in-house implementation — Where does this fall short?
+* Alternative package — Name the closest contender and compare its fit,
+  license, and maintenance burden.
+
+## License Review
+
+Describe how we use and distribute the dependency. Identify what runs only
+in development or CI and what ships to users.
+
+Link the versioned license inventory and supporting evidence (license files,
+lockfile, SBOM, or upstream notices). Trace direct and transitive dependencies,
+including code bundled in binaries, vendored sources, and platform variants.
+Record coverage gaps and summarize exceptions below.
+
+| Component and version | Dependency path | SPDX expression | Obligations or concerns | Resolution |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+Flag GPL-3.0-only, GPL-3.0-or-later, other licenses of concern, and unknown
+licenses anywhere in the chain. For dual licensing, record the option chosen.
+Keep the review pending while questions remain. Who reviewed the evidence,
+when, and where are required notices or other obligations handled?
+
+## Security and Maintenance
+
+How do we verify the artifact and pin its version? What permissions, secrets,
+or network access does it need? Assess upstream maintenance, update frequency,
+and how we will respond to vulnerabilities or abandonment.
+
+## Decision Outcome
+
+Which option did we choose and why? Identify the deciding trade-off and any
+conditions that must be met before adoption.
+
+### Consequences
+
+* Good, because …
+* Bad, because …
+
+### Confirmation
+
+#### Tests and Results
+
+Which tests did we run against the reviewed version? For each test, describe
+how the inputs reflect the problem above. Include relevant edge cases and
+failure scenarios.
+
+| Scenario and input | Expected behavior or threshold | Observed result | Pass or fail |
+| --- | --- | --- | --- |
+| | | | |
+
+Describe the test environment and give the commands or steps to reproduce
+the results. Link to the tests, fixtures, or run logs where available.
+
+Do the results show that the dependency meets our needs? Explain any failures,
+untested cases, and how they affect the decision.
+
+### Reassessment and Removal
+
+What changes should trigger another review (such as a new license, dependency
+tree, or distribution model)? How would we remove or replace this dependency?

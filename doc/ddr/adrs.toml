@@ -1,0 +1,6 @@
+# Dependency Decision Records
+adr_dir = "."
+
+[templates]
+format = "madr"
+custom = "template.md.j2"

@@ -1,0 +1,75 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:13"
+      timezone: "America/New_York"
+    allow:
+      - dependency-type: "all"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    rebase-strategy: "disabled"
+    labels: []
+    commit-message:
+      prefix: "chore"
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+      time: "06:37"
+      timezone: "America/New_York"
+    allow:
+      - dependency-type: "all"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    rebase-strategy: "disabled"
+    labels: []
+    commit-message:
+      prefix: "chore"
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "cargo"
+    directory: "/"
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "06:53"
+      timezone: "America/New_York"
+    allow:
+      - dependency-type: "all"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    rebase-strategy: "disabled"
+    labels: []
+    commit-message:
+      prefix: "chore"
+    groups:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

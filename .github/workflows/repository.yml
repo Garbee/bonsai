@@ -1,0 +1,51 @@
+name: Repository configuration
+run-name: Repository configuration (${{ github.event_name == 'push' && 'apply' || inputs.operation }})
+
+on:
+  # Apply only after reviewed configuration reaches main, including rebased merges.
+  push:
+    branches: [main]
+    paths:
+      - infra/github/**
+      - etc/ci/repository.sh
+      - .github/workflows/repository.yml
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Preview changes or apply a fresh plan
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-configuration
+  cancel-in-progress: false
+
+jobs:
+  configure:
+    name: Reconcile repository settings
+    if: ${{ github.ref == 'refs/heads/main' }}
+    environment: repository-admin
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - name: Check out reviewed configuration
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up repository tools
+        uses: $/.github/actions/setup
+      - name: Initialize locked provider and validate configuration
+        run: pnpm run check:repository
+      - name: Discover existing rulesets and reconcile settings
+        env:
+          GITHUB_TOKEN: ${{ secrets.REPOSITORY_ADMIN_TOKEN }}
+          # Leave release immutability unmanaged while testing the initial release process.
+          # We recommend setting this to "true" once releases are working as intended.
+          ENFORCE_IMMUTABLE_RELEASES: "false"
+          OPERATION: ${{ github.event_name == 'push' && 'apply' || inputs.operation }}
+        run: pnpm exec bash etc/ci/repository.sh

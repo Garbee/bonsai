@@ -1,0 +1,54 @@
+name: Build and test
+
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: JSON array of workspace directories selected by validation
+        type: string
+        required: true
+      version:
+        description: Embedded release version for artifact builds (empty for CI)
+        type: string
+        default: ''
+    outputs:
+      digest:
+        description: SHA-256 digest of the uploaded release archive
+        value: ${{ jobs.build.outputs.digest }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test packages
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    env:
+      PACKAGES: ${{ inputs.packages }}
+      BUILD_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up repository tools
+        uses: $/.github/actions/setup
+      - name: Build packages in dependency order
+        run: pnpm run ci:packages build
+      - name: Run unit and integration tests
+        run: pnpm run ci:packages test test:integration
+      - name: Verify and package versioned artifacts
+        if: ${{ inputs.version != '' }}
+        run: pnpm run ci:archive
+      - name: Upload verified archive
+        id: upload
+        if: ${{ inputs.version != '' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: dist-${{ github.run_id }}-${{ github.run_attempt }}.tar.gz
+          archive: false
+          retention-days: 3
+          if-no-files-found: error

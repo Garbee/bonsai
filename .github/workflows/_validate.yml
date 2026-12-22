@@ -1,0 +1,64 @@
+name: Validate changes
+
+on:
+  workflow_call:
+    inputs:
+      base:
+        description: Base commit or fetched branch
+        required: true
+        type: string
+      head:
+        description: Proposed commit before the pull request merge
+        required: true
+        type: string
+      integration:
+        description: Select affected packages and run their lint checks
+        type: boolean
+        default: true
+    outputs:
+      packages:
+        description: JSON array of affected workspace directories
+        value: ${{ jobs.validate.outputs.packages }}
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Check commits and repository
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up repository tools
+        uses: $/.github/actions/setup
+      - parallel:
+          - name: Check proposed commits
+            env:
+              BASE: ${{ inputs.base }}
+              HEAD_SHA: ${{ inputs.head }}
+            run: pnpm run check:commits "${BASE:?}" "${HEAD_SHA:?}"
+          - name: Validate GitHub repository configuration
+            run: pnpm run check:repository
+          - name: Run repository checks
+            run: pnpm run check
+      - name: Select affected packages and consumers
+        id: scope
+        if: ${{ inputs.integration }}
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          set -u
+          packages=$(pnpm --silent run ci:affected "$BASE")
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+      - name: Lint affected packages
+        if: ${{ inputs.integration }}
+        env:
+          PACKAGES: ${{ steps.scope.outputs.packages }}
+        run: pnpm run ci:packages lint

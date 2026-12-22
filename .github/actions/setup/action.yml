@@ -1,0 +1,11 @@
+name: Set up repository tools
+description: Install the pnpm version from package.json and the locked development tools
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      uses: pnpm/action-setup@v6.1.1
+    - name: Install locked tools
+      shell: bash
+      # The postinstall script configures local Git hooks for developers.
+      run: pnpm install --frozen-lockfile --ignore-scripts

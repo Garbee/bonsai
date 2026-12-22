@@ -1,0 +1,51 @@
+name: Release preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      graduate:
+        description: Preview the first 1.0.0 release
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      graduate:
+        description: Preview the first 1.0.0 release
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: Proposed stable version, empty when no release is due
+        value: ${{ jobs.preview.outputs.version }}
+      candidate:
+        description: Next available candidate tag
+        value: ${{ jobs.preview.outputs.candidate }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Calculate version and preview notes
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      candidate: ${{ steps.plan.outputs.candidate }}
+    steps:
+      - name: Check out history and release tags
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up repository tools
+        uses: $/.github/actions/setup
+      - name: Write the release preview to the run summary
+        id: plan
+        env:
+          GRADUATE: ${{ inputs.graduate }}
+        run: pnpm --silent run release:preview --github >> "${GITHUB_STEP_SUMMARY:?}"

@@ -1,0 +1,1001 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.29.0
+        version: 12.29.0
+
+packages:
+
+  '@pnpm/exe.android-arm64@12.29.0':
+    resolution: {integrity: sha512-ZmPIJSxTwkYLwBTkxkv41jKaNUFL9+0u1rTSrYs+PJo+WJGYQ58LJhMZhaqFWmItcf+yczBevOAVb/FfNPe2Yw==}
+    cpu: [arm64]
+    os: [android]
+
+  '@pnpm/exe.android-x64@12.29.0':
+    resolution: {integrity: sha512-GmerSw4ZcDDwWLBovWyx9G/BW+NqMTa1a0c5shkbga/8ONTlL0zdR0cDeFoP24u2TFq8KehAEmYdyAf8W+BZNA==}
+    cpu: [x64]
+    os: [android]
+
+  '@pnpm/exe.darwin-arm64@12.29.0':
+    resolution: {integrity: sha512-TORKHG9GItCv7/14kQ6zZXSn/bygexOmhQGQnGHNVMjOZnIGO//3tgyXFJGYUhsVCst9F3JllzvWfFikxpE9HA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@pnpm/exe.darwin-x64@12.29.0':
+    resolution: {integrity: sha512-/zm+wzVr5L3KUXobSRf7o2XKKxwF4wuD+b0XiuvvU2vRvRi8QsBgDr1YBkZekaHzl879Rnmqa1KJOxcriby0eA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@pnpm/exe.freebsd-x64@12.29.0':
+    resolution: {integrity: sha512-XhKuxemgNKnVofGv/p0CLD16h6pCxwYmueBYEU4perAa7aGLlMlXb8LiuXozH1rDEg0TdHu1hUSGH38sX/NHsQ==}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@pnpm/exe.linux-arm64-musl@12.29.0':
+    resolution: {integrity: sha512-QLxTQdIv48YhEDVpqjjWPO1DHOalo0mHKf64yxwFpItf0M1oJS9+DdGj2OKB6g65ZIB9RAsImV4rOl66Zm/VqQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@pnpm/exe.linux-arm64@12.29.0':
+    resolution: {integrity: sha512-tejnXtwjwGTI/vmQU5oX5ixkL0EWtLh0Hdi2o+ULaMNxMHMX4nYmV6WXOI4btYxHpC1bz3vx9XhVl4urDg5I3g==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-loong64@12.29.0':
+    resolution: {integrity: sha512-Ygo4BKonDop7DmVHOsR6WAdMQbZRGAGbfKByn1GCdpH6F34rDUnsWgife3T4llhy4eNcDMp7KDgkhs3qve+rfw==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-ppc64@12.29.0':
+    resolution: {integrity: sha512-wVfbR0Tydxj2Fpa/Cc3jQl0slz3FnPhjzuQ36qLgG1fgNLw5T4kfGjjJenXjZuJMXSKDyJM62TlFQ6aBMtoQ9g==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-riscv64@12.29.0':
+    resolution: {integrity: sha512-NSR1TLEBufeEyMay1wJFJHcYEcUUxsmN9rtItggiXRKRf2bVI5OxEL7K+QG2PCY7vPc5Nie6Rg6AsHlw9wExnQ==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-s390x@12.29.0':
+    resolution: {integrity: sha512-w6q9l2BTxBw1GlhYFHES8bxD8PvAFMb9EUH9ZlTkl39jowuKsOhW1buvLCGbj1U8V1mpHQ3hARG10OnxIu4n6g==}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-x64-musl@12.29.0':
+    resolution: {integrity: sha512-zUBAx9QItglXuR1ds6BYCNi/K+jYzIshfOUZca8wrbarVv9l6dsck7YDTV5Lu/I5slG5+N83wo7txij9azzdnQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@pnpm/exe.linux-x64@12.29.0':
+    resolution: {integrity: sha512-mDruKCmsGUqjfdPn8UuE8f/AyzOnM4jOOcV+biMlUwTZ2JnmZJ2z0Jn0aszNxaMiBR7np8qKvUq+hp+zHYbTQQ==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.netbsd-x64@12.29.0':
+    resolution: {integrity: sha512-kDApgDB2yTTGVbF8JvjdKA+hBSMLrJHImYhRoHoIgvGJw5AZ5SyVImXV3ulZxncYnUTF6390UfO5DG9Yp7seCg==}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@pnpm/exe.win32-arm64@12.29.0':
+    resolution: {integrity: sha512-R5Hdr1GMPRQX6gkpYEjkkLZWCJobRKu0hfmQ+F3Fk9wlc3WXBRXYlr9w7eE7/QCAIUOIyO/UW9p8hhlzYOXiHg==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@pnpm/exe.win32-x64@12.29.0':
+    resolution: {integrity: sha512-5tZodpAuQ2IDOP3sCDBJwjeq9C0y0vycMOoAUdQzX1urqIcusSRaDy4rwooBLyXZPDbN/0z71kqLTgLfJ9k0MQ==}
+    cpu: [x64]
+    os: [win32]
+
+  pnpm@12.29.0:
+    resolution: {integrity: sha512-3q6a4pKKUXx0tiL0aCmoYSZcAk2KJvCQDVUaiU8CaVG4w6i/oJzM2hUtNUra4p/eozZn9nrWsZwHlFClI5oocQ==}
+    engines: {node: '>=18'}
+    hasBin: true
+
+snapshots:
+
+  '@pnpm/exe.android-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.android-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.darwin-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.darwin-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.freebsd-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-arm64-musl@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-loong64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-ppc64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-riscv64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-s390x@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-x64-musl@12.29.0':
+    optional: true
+
+  '@pnpm/exe.linux-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.netbsd-x64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.win32-arm64@12.29.0':
+    optional: true
+
+  '@pnpm/exe.win32-x64@12.29.0':
+    optional: true
+
+  pnpm@12.29.0:
+    optionalDependencies:
+      '@pnpm/exe.android-arm64': 12.29.0
+      '@pnpm/exe.android-x64': 12.29.0
+      '@pnpm/exe.darwin-arm64': 12.29.0
+      '@pnpm/exe.darwin-x64': 12.29.0
+      '@pnpm/exe.freebsd-x64': 12.29.0
+      '@pnpm/exe.linux-arm64': 12.29.0
+      '@pnpm/exe.linux-arm64-musl': 12.29.0
+      '@pnpm/exe.linux-loong64': 12.29.0
+      '@pnpm/exe.linux-ppc64': 12.29.0
+      '@pnpm/exe.linux-riscv64': 12.29.0
+      '@pnpm/exe.linux-s390x': 12.29.0
+      '@pnpm/exe.linux-x64': 12.29.0
+      '@pnpm/exe.linux-x64-musl': 12.29.0
+      '@pnpm/exe.netbsd-x64': 12.29.0
+      '@pnpm/exe.win32-arm64': 12.29.0
+      '@pnpm/exe.win32-x64': 12.29.0
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+  ghReleaseTools:
+    koalaman/shellcheck: sha256-NOeLZ8+VrLbIwMi3w7bf8Yu1emyOO/7z6kvdaHdG2UY=
+    opentofu/opentofu: sha256-waQPXQK3aqYpJSj9m6qHDG1nLfFcw3HmdoLAIhPPDhY=
+
+importers:
+
+  .:
+    devDependencies:
+      adrs:
+        specifier: gh-release:joshrotenberg/adrs@^0.13.1
+        version: gh-release:joshrotenberg/adrs@0.13.1
+      bats:
+        specifier: ^1.13.0
+        version: 1.13.0
+      betterleaks:
+        specifier: gh-release:betterleaks/betterleaks@^2.0.3
+        version: gh-release:betterleaks/betterleaks@2.0.3
+      gh:
+        specifier: gh-release:cli/cli@^2.106.1
+        version: gh-release:cli/cli@2.107.0
+      gh-actions-lock:
+        specifier: gh-release:github/gh-actions-lock@^0.5.1
+        version: gh-release:github/gh-actions-lock@0.5.1
+      gh-stack:
+        specifier: gh-release:github/gh-stack@^0.3.0
+        version: gh-release:github/gh-stack@0.3.0
+      git-cliff:
+        specifier: gh-release:orhun/git-cliff@^2.14.2
+        version: gh-release:orhun/git-cliff@2.14.2
+      jq:
+        specifier: gh-release:jqlang/jq@jq-1.8.2
+        version: gh-release:jqlang/jq@jq-1.8.2
+      shellcheck:
+        specifier: gh-release:koalaman/shellcheck@^0.12.0
+        version: gh-release:koalaman/shellcheck@0.12.0
+      shfmt:
+        specifier: gh-release:mvdan/sh@^3.15.0
+        version: gh-release:mvdan/sh@3.15.0
+      tofu:
+        specifier: gh-release:opentofu/opentofu@1.13.11
+        version: gh-release:opentofu/opentofu@1.13.11
+      zizmor:
+        specifier: gh-release:zizmorcore/zizmor@^1.33.1
+        version: gh-release:zizmorcore/zizmor@1.33.1
+
+packages:
+
+  adrs@gh-release:joshrotenberg/adrs@0.13.1:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tar.xz
+            bin:
+              adrs: adrs
+            integrity: sha256-0/CFKeoIYoBRnHiygnTqmbZzADsmW7QLLNIfkQTGAzQ=
+            type: binary
+            url: https://github.com/joshrotenberg/adrs/releases/download/v0.13.1/adrs-x86_64-unknown-linux-gnu.tar.xz
+          targets:
+            - cpu: x64
+              os: linux
+        - resolution:
+            archive: tar.xz
+            bin:
+              adrs: adrs
+            integrity: sha256-t0ViQtl8h6QQSJE6NAjc8mGlQnlBv6w5l5ooqnD2/GA=
+            type: binary
+            url: https://github.com/joshrotenberg/adrs/releases/download/v0.13.1/adrs-aarch64-unknown-linux-gnu.tar.xz
+          targets:
+            - cpu: arm64
+              os: linux
+        - resolution:
+            archive: tar.xz
+            bin:
+              adrs: adrs
+            integrity: sha256-2f3iZTGnZlMRycRM56hIlHk+I0fG+sCiowuxlkbjmnU=
+            type: binary
+            url: https://github.com/joshrotenberg/adrs/releases/download/v0.13.1/adrs-x86_64-apple-darwin.tar.xz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tar.xz
+            bin:
+              adrs: adrs
+            integrity: sha256-7CkfXFfZpj5HW/Gzh4hMAZzpTYeXzyZE26v1GJN7ZDE=
+            type: binary
+            url: https://github.com/joshrotenberg/adrs/releases/download/v0.13.1/adrs-aarch64-apple-darwin.tar.xz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              adrs: adrs.exe
+            integrity: sha256-rauEr29ptynd0TCLwXDHOINW3780aYgEgHGogOZLijw=
+            type: binary
+            url: https://github.com/joshrotenberg/adrs/releases/download/v0.13.1/adrs-x86_64-pc-windows-msvc.zip
+          targets:
+            - cpu: x64
+              os: win32
+    version: 0.13.1
+    hasBin: true
+
+  bats@1.13.0:
+    resolution: {integrity: sha512-giSYKGTOcPZyJDbfbTtzAedLcNWdjCLbXYU3/MwPnjyvDXzu6Dgw8d2M+8jHhZXSmsCMSQqCp+YBsJ603UO4vQ==}
+    hasBin: true
+
+  betterleaks@gh-release:betterleaks/betterleaks@2.0.3:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              betterleaks: betterleaks
+            integrity: sha256-CDAJBdnFJqGXEneboFCEpzTtn9zGM9pyqOxKcIproqw=
+            type: binary
+            url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              betterleaks: betterleaks
+            integrity: sha256-h5BmPtV1U/VqqLdQdzx0X8kApb+IBVoiQxf+o38JaSc=
+            type: binary
+            url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              betterleaks: betterleaks
+            integrity: sha256-Om3YsszvDWr+21z/oytfza/Rndokn032pzZqs/PDZKQ=
+            type: binary
+            url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_darwin_x64.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              betterleaks: betterleaks
+            integrity: sha256-ZrTuVwrrCoGDUDyJ85xfYZpSZ1bdwHzq9n55A3VLf84=
+            type: binary
+            url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_darwin_arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              betterleaks: betterleaks.exe
+            integrity: sha256-FqVIGc+hceQvcf8oFK6IxL1tKXYbU9LGKw0LUPBZsvY=
+            type: binary
+            url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_windows_x64.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              betterleaks: betterleaks.exe
+            integrity: sha256-xTWFuoLrz24EoC6eD6ebl0IDjI1k0ESWWcKrNVmqlb4=
+            type: binary
+            url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_windows_arm64.zip
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 2.0.3
+    hasBin: true
+
+  gh-actions-lock@gh-release:github/gh-actions-lock@0.5.1:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: file
+            bin:
+              gh-actions-lock: gh-actions-lock
+            integrity: sha256-lACfKHz8wEb/NxgkgkwgOopEyYHKLaw0QFJ0SJfCnDo=
+            type: binary
+            url: https://github.com/github/gh-actions-lock/releases/download/v0.5.1/linux-amd64
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              gh-actions-lock: gh-actions-lock
+            integrity: sha256-tR8LqWeElQv5RScsfg0/n7TFPTeLNwcPjrbNvnGxkKg=
+            type: binary
+            url: https://github.com/github/gh-actions-lock/releases/download/v0.5.1/linux-arm64
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              gh-actions-lock: gh-actions-lock
+            integrity: sha256-2u1LYkUlygTgiOExDdgOBqQQEW7OQVVLnx1YK5OiyQk=
+            type: binary
+            url: https://github.com/github/gh-actions-lock/releases/download/v0.5.1/darwin-amd64
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              gh-actions-lock: gh-actions-lock
+            integrity: sha256-Ij+j6EOlYKI5ZKXQ4Df1AK1CtODFe5lfHsmXZjVa4R4=
+            type: binary
+            url: https://github.com/github/gh-actions-lock/releases/download/v0.5.1/darwin-arm64
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              gh-actions-lock: gh-actions-lock.exe
+            integrity: sha256-JDd+ntH1PRMRV2SXQawAP9Vj8LTSG0p6l4iB9npBKIg=
+            type: binary
+            url: https://github.com/github/gh-actions-lock/releases/download/v0.5.1/windows-amd64.exe
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: file
+            bin:
+              gh-actions-lock: gh-actions-lock.exe
+            integrity: sha256-73iEQKOoIv3/t7W2aC+R0w09sEgFdUAf9e5c5wKA6IY=
+            type: binary
+            url: https://github.com/github/gh-actions-lock/releases/download/v0.5.1/windows-arm64.exe
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 0.5.1
+    hasBin: true
+
+  gh-stack@gh-release:github/gh-stack@0.3.0:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: file
+            bin:
+              gh-stack: gh-stack
+            integrity: sha256-lX6CLPp+Q1zYSil82WxBm1jlHjrFi+JJdiwkvZ5FCZs=
+            type: binary
+            url: https://github.com/github/gh-stack/releases/download/v0.3.0/linux-amd64
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              gh-stack: gh-stack
+            integrity: sha256-gD7JHuupsqw4gn4pmnmDD+dcpyhPDCjWDmonBLs07RM=
+            type: binary
+            url: https://github.com/github/gh-stack/releases/download/v0.3.0/linux-arm64
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              gh-stack: gh-stack
+            integrity: sha256-7eodXz7ID+ZZb0TUOGBLBYRvy8rD//Bwfb5wcXlL1qk=
+            type: binary
+            url: https://github.com/github/gh-stack/releases/download/v0.3.0/darwin-amd64
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              gh-stack: gh-stack
+            integrity: sha256-cMDLETRq1dT5egKlz1JCBSJU0XddNW3AdZ8DVFeHOFA=
+            type: binary
+            url: https://github.com/github/gh-stack/releases/download/v0.3.0/darwin-arm64
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              gh-stack: gh-stack.exe
+            integrity: sha256-VLiQaKF3PQ6NWmoTSqFSrtw2cvf1WIjlDkSObuq5Vl8=
+            type: binary
+            url: https://github.com/github/gh-stack/releases/download/v0.3.0/windows-amd64.exe
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: file
+            bin:
+              gh-stack: gh-stack.exe
+            integrity: sha256-TrSVgxq9szjkQeQLCfuNZSNitf0pONG4UDp+zQjOd6c=
+            type: binary
+            url: https://github.com/github/gh-stack/releases/download/v0.3.0/windows-arm64.exe
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 0.3.0
+    hasBin: true
+
+  gh@gh-release:cli/cli@2.107.0:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              gh: bin/gh
+            integrity: sha256-P/V+4dMjz4zLg2+PpOWblJCuwOv1lkeOkPLd15a7snA=
+            type: binary
+            url: https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_amd64.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              gh: bin/gh
+            integrity: sha256-KqSQcbXMRmWubzr31RP4dPqaZI2vCqQQfwYwRE/7yh8=
+            type: binary
+            url: https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_arm64.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: zip
+            bin:
+              gh: gh_2.107.0_macOS_amd64/bin/gh
+            integrity: sha256-/a64vHXir5TvW+tXcjyddSHlRgcEed/6Nw+Y3pXwBr4=
+            type: binary
+            url: https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_macOS_amd64.zip
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              gh: gh_2.107.0_macOS_arm64/bin/gh
+            integrity: sha256-keFD/CHfd+wxMLfmhxH3EHXdaq4zApbyX8iBmi9XT74=
+            type: binary
+            url: https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_macOS_arm64.zip
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              gh: bin/gh.exe
+            integrity: sha256-w2FGiPMxdBUVB8aV/s3PbLZkVRBqbGvNdl1rHvccITU=
+            type: binary
+            url: https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_windows_amd64.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              gh: bin/gh.exe
+            integrity: sha256-HF6ya7CDrEg4cRcN/u+1NYA7aaMnu+vumwuqDKg7OiA=
+            type: binary
+            url: https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_windows_arm64.zip
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 2.107.0
+    hasBin: true
+
+  git-cliff@gh-release:orhun/git-cliff@2.14.2:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              git-cliff: git-cliff
+            integrity: sha256-+iHi/HAEb8/Q5D5eRhOHOreZr/PZ3IVZwA0xsnDkF9A=
+            type: binary
+            url: https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              git-cliff: git-cliff
+            integrity: sha256-S+IbIeyWma9NMwsiSuuopB1B2PWzUcotqKnqK9w2OA8=
+            type: binary
+            url: https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-unknown-linux-musl.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              git-cliff: git-cliff
+            integrity: sha256-TmR9LesVKsoemH8iXPQrCAuZHdmPO85AJ++VRG2YKsM=
+            type: binary
+            url: https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-apple-darwin.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              git-cliff: git-cliff
+            integrity: sha256-oL6X4jfUQNNMXlCOwh0HCyyFy7i+SKRqVvmk6L0kfwU=
+            type: binary
+            url: https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-apple-darwin.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              git-cliff: git-cliff-2.14.2/git-cliff.exe
+            integrity: sha256-bs4hErP0r0YhkOy+pK6xMV//avQVYptZf4QxkHPDETE=
+            type: binary
+            url: https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-pc-windows-msvc.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              git-cliff: git-cliff-2.14.2/git-cliff.exe
+            integrity: sha256-X7adrqbkfa69kau9TCTPt0wTVHyW+n5aJS+Pejx1hao=
+            type: binary
+            url: https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-aarch64-pc-windows-msvc.zip
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 2.14.2
+    hasBin: true
+
+  jq@gh-release:jqlang/jq@jq-1.8.2:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: file
+            bin:
+              jq: jq
+            integrity: sha256-scIhct0wPzvknpNapWqkiot6RuC8g4tJl9O7RRSVhw8=
+            type: binary
+            url: https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              jq: jq
+            integrity: sha256-i4XIF4M4FN3KAKFEwzcFVGNVr8zwzzmxiPPNtIuFIwk=
+            type: binary
+            url: https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-arm64
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              jq: jq
+            integrity: sha256-LXU0C6V6S0tMhwiiHC3I6VikiqqLuhOyf3f25MDsoH4=
+            type: binary
+            url: https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-macos-arm64
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              jq: jq.exe
+            integrity: sha256-pvxn/tr5EoozCaHi67i5hq7M9wEi7kbSy0hJ5CPwxic=
+            type: binary
+            url: https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.exe
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: file
+            bin:
+              jq: jq.exe
+            integrity: sha256-CDtTdzkrxXzycFK20gotkndwaDvKhEYykB/zi0t7Csc=
+            type: binary
+            url: https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-arm64.exe
+          targets:
+            - cpu: arm64
+              os: win32
+    version: jq-1.8.2
+    hasBin: true
+
+  shellcheck@gh-release:koalaman/shellcheck@0.12.0:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              shellcheck: shellcheck
+            integrity: sha256-EbNnI5BXbS3J1xctUtUakPkXEAsH4PhAoalrzGvJKU4=
+            type: binary
+            url: https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              shellcheck: shellcheck
+            integrity: sha256-Z8YgNEyQ+H/iKYRNU3vEVJnJ5ruT7+sTbQzPBbb1Gu0=
+            type: binary
+            url: https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: tarball
+            bin:
+              shellcheck: shellcheck
+            integrity: sha256-XX2XC7Ox9LvAhbuDKTFzJiiWmHPfnhNnjNAgSrVA/GU=
+            type: binary
+            url: https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.x86_64.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              shellcheck: shellcheck
+            integrity: sha256-wBT35fdm1oyc5vLNMi+MK35THcetfwCLMOx2ttYGowc=
+            type: binary
+            url: https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              shellcheck: shellcheck.exe
+            integrity: sha256-Qsm5b0/ooGbCiVryjrbd/JXMkOwX0LfduM7UAjdBhQc=
+            type: binary
+            url: https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.zip
+          targets:
+            - cpu: x64
+              os: win32
+            - cpu: arm64
+              os: win32
+    version: 0.12.0
+    hasBin: true
+
+  shfmt@gh-release:mvdan/sh@3.15.0:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: file
+            bin:
+              shfmt: shfmt
+            integrity: sha256-8kkthMBgjMytq/ex+U8LZpNS8XxdGeysXxQYtoNfXkE=
+            type: binary
+            url: https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              shfmt: shfmt
+            integrity: sha256-gNdraIhFoIjBhqM4QquSZ43kc1NejEpSqHd9DGm9Q1o=
+            type: binary
+            url: https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_arm64
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: file
+            bin:
+              shfmt: shfmt
+            integrity: sha256-RDB0y+2pQh03M+M/JgD5GPkqDjOG39ASN5p8kz8G6J0=
+            type: binary
+            url: https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_darwin_amd64
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              shfmt: shfmt
+            integrity: sha256-9HwJXgW2EYGYauIEP/UCW2tyMqwZSnX1Gas/jjZGU6k=
+            type: binary
+            url: https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_darwin_arm64
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: file
+            bin:
+              shfmt: shfmt.exe
+            integrity: sha256-eKjTay5D+3kfR+NKgYXwJS2gER26ifhrxmSC0IFYWaU=
+            type: binary
+            url: https://github.com/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_windows_amd64.exe
+          targets:
+            - cpu: x64
+              os: win32
+    version: 3.15.0
+    hasBin: true
+
+  tofu@gh-release:opentofu/opentofu@1.13.11:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: zip
+            bin:
+              tofu: tofu
+            integrity: sha256-O70DiE6W2qBeEclK49eFukUG2UWZPGNoaOubhH4ymLo=
+            type: binary
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_amd64.zip
+          targets:
+            - cpu: x64
+              os: linux
+            - cpu: x64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: zip
+            bin:
+              tofu: tofu
+            integrity: sha256-msmrpTSDLt+p1meoGIQTdOwEwzVd0i10b8PKZqUPTGo=
+            type: binary
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_arm64.zip
+          targets:
+            - cpu: arm64
+              os: linux
+            - cpu: arm64
+              os: linux
+              libc: musl
+        - resolution:
+            archive: zip
+            bin:
+              tofu: tofu
+            integrity: sha256-UsuXRffSwMYEKa+i93XFRiNFuu1oiBaMHfQrisMthz4=
+            type: binary
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_darwin_amd64.zip
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              tofu: tofu
+            integrity: sha256-RWa5No00LqR2FwXythegWvePrDeXCqnntXK9UCfFBEk=
+            type: binary
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_darwin_arm64.zip
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              tofu: tofu.exe
+            integrity: sha256-acErvWsyofZb90UKgQhb6uEFukCgb8nXHzAJ6skRgvA=
+            type: binary
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_windows_amd64.zip
+          targets:
+            - cpu: x64
+              os: win32
+        - resolution:
+            archive: zip
+            bin:
+              tofu: tofu.exe
+            integrity: sha256-M+naur5D9B1KSX6KbEY6YHdqMoX7fZmk2qOwpborNuA=
+            type: binary
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_windows_arm64.zip
+          targets:
+            - cpu: arm64
+              os: win32
+    version: 1.13.11
+    hasBin: true
+
+  zizmor@gh-release:zizmorcore/zizmor@1.33.1:
+    resolution:
+      type: variations
+      variants:
+        - resolution:
+            archive: tarball
+            bin:
+              zizmor: zizmor
+            integrity: sha256-PmowHHqCCiUBkV9anejASG2oK97Hll8GhHdTiph0PUM=
+            type: binary
+            url: https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          targets:
+            - cpu: x64
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              zizmor: zizmor
+            integrity: sha256-qkh8eSp8u+huT43M07Zt4zs7UYE8CQqqCELX6gij/DU=
+            type: binary
+            url: https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-aarch64-unknown-linux-gnu.tar.gz
+          targets:
+            - cpu: arm64
+              os: linux
+        - resolution:
+            archive: tarball
+            bin:
+              zizmor: zizmor
+            integrity: sha256-i2CdOCQ8bdbd0pv5PQLYhutQc4P+RzWxzec+ZuTeTyk=
+            type: binary
+            url: https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-apple-darwin.tar.gz
+          targets:
+            - cpu: x64
+              os: darwin
+        - resolution:
+            archive: tarball
+            bin:
+              zizmor: zizmor
+            integrity: sha256-aFFtRXI6rDbpyHxH1W6EGACfy5GcbOtEUU2FudDBwBE=
+            type: binary
+            url: https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-aarch64-apple-darwin.tar.gz
+          targets:
+            - cpu: arm64
+              os: darwin
+        - resolution:
+            archive: zip
+            bin:
+              zizmor: zizmor.exe
+            integrity: sha256-8C6+7fZR2kaLTeGdMfBgkFCvdOEb5B3EbYLjVc9E9os=
+            type: binary
+            url: https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-pc-windows-msvc.zip
+          targets:
+            - cpu: x64
+              os: win32
+    version: 1.33.1
+    hasBin: true
+
+snapshots:
+
+  adrs@gh-release:joshrotenberg/adrs@0.13.1: {}
+
+  bats@1.13.0: {}
+
+  betterleaks@gh-release:betterleaks/betterleaks@2.0.3: {}
+
+  gh-actions-lock@gh-release:github/gh-actions-lock@0.5.1: {}
+
+  gh-stack@gh-release:github/gh-stack@0.3.0: {}
+
+  gh@gh-release:cli/cli@2.107.0: {}
+
+  git-cliff@gh-release:orhun/git-cliff@2.14.2: {}
+
+  jq@gh-release:jqlang/jq@jq-1.8.2: {}
+
+  shellcheck@gh-release:koalaman/shellcheck@0.12.0: {}
+
+  shfmt@gh-release:mvdan/sh@3.15.0: {}
+
+  tofu@gh-release:opentofu/opentofu@1.13.11: {}
+
+  zizmor@gh-release:zizmorcore/zizmor@1.33.1: {}

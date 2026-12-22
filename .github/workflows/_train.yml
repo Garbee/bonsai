@@ -1,0 +1,58 @@
+name: Manage example release
+
+on:
+  workflow_call:
+    inputs:
+      operation:
+        description: Release operation
+        type: string
+        required: true
+      candidate:
+        description: Expected candidate tag
+        type: string
+        default: ''
+      commits:
+        description: Full commit IDs in cherry-pick order
+        type: string
+        default: ''
+
+# All callers mutate the same default release unit.
+concurrency:
+  group: release-train-default
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  train:
+    name: Run ${{ inputs.operation }}
+    if: ${{ vars.RELEASE_EXAMPLE == 'enabled' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # Update release refs and GitHub Releases.
+      pull-requests: read # Check for queued changes before stable tagging.
+    steps:
+      - name: Check out current main and release history
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up repository tools
+        uses: $/.github/actions/setup
+      - name: Prepare the selected release tree
+        id: plan
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CANDIDATE: ${{ inputs.candidate }}
+          COMMITS: ${{ inputs.commits }}
+        run: pnpm run release:prepare
+      - name: Validate and build the exact release tree
+        if: ${{ steps.plan.outputs.build == 'true' }}
+        run: pnpm run release:build
+      - name: Publish verified artifacts or finalize cleanup
+        if: ${{ steps.plan.outputs.ready == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm run release:finish

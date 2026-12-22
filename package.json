@@ -1,0 +1,53 @@
+{
+  "name": "template",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0",
+  "type": "module",
+  "scripts": {
+    "actions:lock": "gh-actions-lock",
+    "actions:relock": "gh-actions-lock --relock",
+    "actions:verify": "gh-actions-lock --verify",
+    "actions:verify:local": "gh-actions-lock --verify-local",
+    "betterleaks": "betterleaks fs --redact --config etc/betterleaks/filesystem.toml .",
+    "check": "pnpm run check:shell && pnpm run test:shell && pnpm run zizmor",
+    "check:commits": "bash etc/ci/commits.sh",
+    "check:history": "betterleaks git --redact --include=notes",
+    "check:repository": "tofu -chdir=infra/github fmt -check && tofu -chdir=infra/github init -input=false -lockfile=readonly && tofu -chdir=infra/github validate",
+    "check:security": "pnpm run check:history && pnpm run zizmor && pnpm audit",
+    "check:shell": "shellcheck etc/*/*.sh test/*.bats && shfmt -i 4 -d etc test",
+    "ci:affected": "bash etc/ci/affected.sh",
+    "ci:archive": "bash etc/ci/archive.sh",
+    "ci:packages": "bash etc/ci/packages.sh",
+    "ddr": "adrs -C doc/ddr",
+    "postinstall": "sh etc/git/install.sh",
+    "release:build": "bash etc/release/build.sh",
+    "release:finish": "bash etc/release/finish.sh",
+    "release:prepare": "bash etc/release/prepare.sh",
+    "release:preview": "bash etc/release/preview.sh",
+    "test:shell": "bats test",
+    "zizmor": "pnpm run actions:verify:local && zizmor --strict-collection --persona=auditor ."
+  },
+  "devDependencies": {
+    "adrs": "gh-release:joshrotenberg/adrs@^0.13.1",
+    "bats": "^1.13.0",
+    "betterleaks": "gh-release:betterleaks/betterleaks@^2.0.3",
+    "gh": "gh-release:cli/cli@^2.106.1",
+    "gh-actions-lock": "gh-release:github/gh-actions-lock@^0.5.1",
+    "gh-stack": "gh-release:github/gh-stack@^0.3.0",
+    "git-cliff": "gh-release:orhun/git-cliff@^2.14.2",
+    "jq": "gh-release:jqlang/jq@jq-1.8.2",
+    "shellcheck": "gh-release:koalaman/shellcheck@^0.12.0",
+    "shfmt": "gh-release:mvdan/sh@^3.15.0",
+    "tofu": "gh-release:opentofu/opentofu@1.13.11",
+    "zizmor": "gh-release:zizmorcore/zizmor@^1.33.1"
+  }
+}

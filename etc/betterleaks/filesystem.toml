@@ -1,0 +1,12 @@
+# Filesystem scans read every file under the target, including binaries and
+# files that Git ignores. Skip Git's own storage, which `betterleaks git`
+# scans as history, and the provider binaries that OpenTofu downloads.
+prefilter = '''
+matchesAny(attributes["path"], [
+  `(?:^|/)\.git(?:/.*)?$`,
+  `(?:^|/)\.terraform(?:/.*)?$`,
+])
+'''
+
+[extend]
+useDefault = true

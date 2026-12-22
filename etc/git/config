@@ -1,0 +1,32 @@
+# vim: set ft=gitconfig :
+
+[commit]
+	verbose = true
+
+[diff]
+	algorithm = histogram
+
+[fetch]
+	prune = true
+
+[merge]
+	conflictStyle = zdiff3
+
+[hook "betterleaks"]
+	event = pre-commit
+	# Betterleaks reads a patch instead of running Git. The flags keep
+	# configured diff helpers, color and prefixes out of that patch.
+	command = bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | pnpm exec betterleaks stdin --git-diff --redact'
+
+[hook "whitespace"]
+	event = pre-commit
+	command = git diff --cached --check
+
+[hook "zizmor"]
+	event = pre-push
+	# Keep Git's remote name and URL out of zizmor's input paths.
+	command = sh -c 'pnpm zizmor' --
+
+[hook "trailers"]
+	event = commit-msg
+	command = bash etc/git/commit-msg.sh

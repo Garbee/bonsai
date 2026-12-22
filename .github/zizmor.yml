@@ -1,0 +1,14 @@
+rules:
+  # Match pnpm's three-day minimum release age.
+  dependabot-cooldown:
+    config:
+      days: 3
+
+  unpinned-uses:
+    # The standalone composite audit cannot see the pin in actions.lock for every caller of pnpm/action-setup.
+    ignore:
+      - action.yml:7:13
+    config:
+      policies:
+        # Pin external actions and reusable workflows to full commit SHAs.
+        "*": hash-pin

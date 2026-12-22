@@ -1,0 +1,10 @@
+[changelog]
+header = ""
+body = """
+## {{ version }}
+{% for note in extra.notes %}
+- {{ note }}
+{%- endfor %}
+"""
+footer = ""
+trim = true

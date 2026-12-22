@@ -1,0 +1,31 @@
+name: Release candidate
+
+on:
+  schedule:
+    # Weekday evening run, following Eastern daylight saving changes.
+    - cron: '7 19 * * 1-5'
+      timezone: America/New_York
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Evaluate main, graduate to 1.0.0 or isolate a patch
+        type: choice
+        options: [evaluate, graduate, hotfix]
+        default: evaluate
+      commits:
+        description: Space-separated full main commit IDs for a hotfix only
+        type: string
+
+permissions: {}
+
+jobs:
+  candidate:
+    name: Evaluate release eligibility
+    if: ${{ vars.RELEASE_EXAMPLE == 'enabled' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write # Update release refs and GitHub Releases.
+      pull-requests: read # Check for queued changes before stable tagging.
+    uses: $/.github/workflows/_train.yml
+    with:
+      operation: ${{ inputs.operation || 'evaluate' }}
+      commits: ${{ inputs.commits || '' }}

@@ -1,0 +1,28 @@
+name: Release cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Retry cleanup after publication or abandon an untagged stable release
+        type: choice
+        options: [cleanup, abandon]
+        default: cleanup
+      candidate:
+        description: Exact candidate tag for the train
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  cleanup:
+    name: Remove completed release branch
+    if: ${{ vars.RELEASE_EXAMPLE == 'enabled' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write # Update release refs and GitHub Releases.
+      pull-requests: read # Check for queued changes before stable tagging.
+    uses: $/.github/workflows/_train.yml
+    with:
+      operation: ${{ inputs.operation }}
+      candidate: ${{ inputs.candidate }}

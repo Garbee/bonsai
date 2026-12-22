@@ -1,0 +1,25 @@
+# Normalize text files to LF.
+* text=auto eol=lf
+
+# Windows command scripts use CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Language-aware diffs
+*.md    diff=markdown
+*.md.j2 diff=markdown
+*.sh    diff=bash
+
+# Common binary formats
+*.gif binary
+*.ico binary
+*.jpeg binary
+*.jpg binary
+*.pdf binary
+*.png binary
+*.webp binary
+*.zip binary
+
+# Generated files
+/pnpm-lock.yaml linguist-generated
+Cargo-lock linguist-generated

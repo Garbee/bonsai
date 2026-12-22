@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+    inputs:
+      base_branch:
+        description: Branch to compare against (defaults to the repository default branch)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Validate
+    uses: $/.github/workflows/_validate.yml
+    with:
+      base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || format('refs/remotes/origin/{0}', inputs.base_branch || github.event.repository.default_branch) }}
+      head: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+      integration: ${{ github.event_name != 'pull_request' }}
+
+  build:
+    name: Integrate
+    needs: validate
+    if: ${{ github.event_name != 'pull_request' }}
+    uses: $/.github/workflows/_build.yml
+    with:
+      packages: ${{ needs.validate.outputs.packages }}
+
+  required:
+    name: Required
+    needs: [validate, build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - name: Require all applicable checks to pass
+        env:
+          VALIDATION: ${{ needs.validate.result }}
+          BUILD: ${{ needs.build.result }}
+          EXPECTED: ${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}
+        run: |
+          set -u
+          echo "Validation $VALIDATION, integration $BUILD (expected $EXPECTED)"
+          [[ "$VALIDATION" == success && "$BUILD" == "$EXPECTED" ]]

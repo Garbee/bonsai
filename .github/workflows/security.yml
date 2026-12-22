@@ -1,0 +1,34 @@
+name: Security
+
+on:
+  schedule:
+    - cron: '23 9 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: false
+  group: security-${{ github.ref }}
+
+jobs:
+  audit:
+    name: Audit history, workflows and dependencies
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up repository tools
+        uses: $/.github/actions/setup
+      - parallel:
+          - name: Scan Git history for secrets
+            run: pnpm run check:history
+          - name: Audit workflows and action pins
+            run: pnpm run zizmor
+          - name: Audit dependencies
+            run: pnpm audit
