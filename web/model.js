@@ -35,23 +35,42 @@ function modelBonsai(tree) {
 
   function pot() {
     const jade = [44, 113, 111], gold = [240, 187, 100], moss = [85, 110, 38];
-    // Sweep a stepped profile around an ellipse, from foot to moss mound.
-    const profile = [
+    const clay = [204, 99, 57], china = [248, 241, 222], cobalt = [43, 77, 140];
+    // Sweep each cross section from the foot up to the inside of the lip.
+    const rectangular = tree.holder === "terracotta";
+    const profile = rectangular ? [
+      [250, 727, clay, .36], [267, 721, clay, .58], [268, 713, clay, .85],
+      [259, 710, clay, .4], [272, 707, clay, .65], [275, 701, clay, 1.15],
+      [276, 697, clay, .9], [293, 657, clay, 1], [295, 649, clay, .55],
+      [323, 647, clay, .65], [333, 642, clay, .95], [336, 621, clay, 1.1],
+      [333, 618, clay, 1.36], [306, 618, clay, 1.1], [300, 636, clay, .38],
+    ] : tree.holder === "porcelain" ? [
+      [173, 755, cobalt, .42], [177, 748, cobalt, .86], [148, 736, cobalt, 1.25],
+      [141, 720, cobalt, .52], [189, 714, china, .55], [239, 701, china, .8],
+      [260, 691, cobalt, .82], [267, 687, cobalt, 1], [271, 685, china, .9],
+      [283, 678, china, 1], [286, 676, cobalt, 1], [290, 673, cobalt, 1],
+      [294, 670, china, 1], [313, 649, china, .98], [323, 635, china, .82],
+      [330, 633, cobalt, .85], [332, 625, cobalt, 1.2], [328, 620, china, 1.1],
+      [309, 620, china, 1], [305, 621, cobalt, 1], [300, 636, cobalt, .42],
+    ] : [
       [192, 750, jade, .26], [203, 746, jade, .52], [205, 726, jade, .45],
       [218, 725, gold, .68], [238, 720, jade, .42], [270, 708, jade, .75],
       [295, 682, jade, 1], [308, 650, jade, .62], [308, 646, jade, .28],
       [321, 645, gold, .86], [323, 641, gold, 1], [324, 640, jade, .9],
       [328, 626, jade, 1], [326, 620, jade, 1.35], [306, 620, jade, .9],
       [303, 625, gold, 1], [300, 636, jade, .35],
-      [298, 631, moss, .48], [257, 612, moss, 1], [160, 600, moss, .89], [0, 592, moss, .4],
     ];
+    profile.push([298, 631, moss, .48], [257, 612, moss, 1], [160, 600, moss, .89], [0, 592, moss, .4]);
     const count = 112;
     for (const [i, [radius, y, color, light]] of profile.entries()) {
       const start = vertices.length;
+      const glossy = color === jade || color === china || color === cobalt;
       for (let j = 0; j < count; j++) {
         const x = Math.cos(j * turn / count), z = Math.sin(j * turn / count);
-        vertex(500 + radius * x, y, radius * z * .65, color, light,
-          { x, y: 0, z, gloss: color === jade });
+        // A superellipse gives the clay tray flat sides and rounded corners.
+        const r = rectangular ? radius / (x ** 6 + z ** 6) ** (1 / 6) : radius;
+        const normal = rectangular ? unit(x ** 5, 0, z ** 5) : { x, y: 0, z, gloss: glossy };
+        vertex(500 + r * x, y, r * z * .65, color, light, normal);
       }
       if (i) band(start, count);
     }

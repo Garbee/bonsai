@@ -11,6 +11,8 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 const DEFAULT_DATABASE_PATH: &str = "data/bonsai.sqlite";
 const DEFAULT_ADDRESS: &str = "127.0.0.1:5173";
 const DEFAULT_LIMIT: u8 = 25;
+const DEFAULT_BACKGROUND: &str = "valley";
+const DEFAULT_HOLDER: &str = "jade";
 const KEY_BYTES: usize = 20;
 
 fn main() -> ExitCode {
@@ -43,14 +45,8 @@ fn run(path: &Path, args: &[String]) -> Result<(), Error> {
             let address = address.first().map_or(DEFAULT_ADDRESS, String::as_str);
             http::serve(path, address)?;
         }
-        [command, title, limit @ ..] if command == "create-tree" && limit.len() <= 1 => {
-            let limit = match limit.first() {
-                Some(value) => value
-                    .parse()
-                    .map_err(|_| "expected a flower limit of 1 to 25")?,
-                None => DEFAULT_LIMIT,
-            };
-            let tree = NewTree::new(title.trim(), limit)?.create(path)?;
+        [command, title, options @ ..] if command == "create-tree" => {
+            let tree = NewTree::from_args(title, options)?.create(path)?;
             println!("{}\nAccess key: {}", tree.link, tree.access_key);
         }
         [command, id] if matches!(command.as_str(), "rotate-tree-key" | "rotate-key") => {
@@ -69,6 +65,8 @@ fn run(path: &Path, args: &[String]) -> Result<(), Error> {
 struct NewTree {
     title: String,
     limit: u8,
+    background: String,
+    holder: String,
 }
 
 struct CreatedTree {
@@ -77,16 +75,55 @@ struct CreatedTree {
 }
 
 impl NewTree {
-    fn new(title: &str, limit: u8) -> Result<Self, &'static str> {
+    fn from_args(title: &str, mut args: &[String]) -> Result<Self, Error> {
+        let mut limit = DEFAULT_LIMIT;
+        if let [value, rest @ ..] = args
+            && !value.starts_with("--")
+        {
+            limit = value
+                .parse()
+                .map_err(|_| "expected a flower limit of 1 to 25")?;
+            args = rest;
+        }
+        let mut background = None;
+        let mut holder = None;
+        while let [flag, value, rest @ ..] = args {
+            match flag.as_str() {
+                "--background" if background.is_none() => background = Some(value.as_str()),
+                "--holder" if holder.is_none() => holder = Some(value.as_str()),
+                _ => return Err(help::usage_error("create-tree")),
+            }
+            args = rest;
+        }
+        if !args.is_empty() {
+            return Err(help::usage_error("create-tree"));
+        }
+        Ok(Self::new(
+            title.trim(),
+            limit,
+            background.unwrap_or(DEFAULT_BACKGROUND),
+            holder.unwrap_or(DEFAULT_HOLDER),
+        )?)
+    }
+
+    fn new(title: &str, limit: u8, background: &str, holder: &str) -> Result<Self, &'static str> {
         if title.trim().is_empty() || title.contains('\0') || title.encode_utf16().count() > 32 {
             return Err("expected a tree name of 1 to 32 characters");
         }
         if !(1..=25).contains(&limit) {
             return Err("expected a flower limit of 1 to 25");
         }
+        if !matches!(background, "valley" | "blossom" | "moonrise") {
+            return Err("expected a background of valley, blossom or moonrise");
+        }
+        if !matches!(holder, "jade" | "terracotta" | "porcelain") {
+            return Err("expected a holder of jade, terracotta or porcelain");
+        }
         Ok(Self {
             title: title.trim().to_owned(),
             limit,
+            background: background.to_owned(),
+            holder: holder.to_owned(),
         })
     }
 
@@ -94,9 +131,9 @@ impl NewTree {
         let mut db = open_database(path)?;
         let tx = db.transaction()?;
         let public_id: String = tx.query_row(
-            "INSERT INTO forms (title, recipient_mode, default_flower_limit)
-             VALUES (?1, 'open', ?2) RETURNING public_id",
-            (self.title, self.limit),
+            "INSERT INTO forms (title, recipient_mode, default_flower_limit, background, holder)
+             VALUES (?1, 'open', ?2, ?3, ?4) RETURNING public_id",
+            (self.title, self.limit, self.background, self.holder),
             |row| row.get(0),
         )?;
         let access_key = issue_tree_key(&tx, &public_id)?;
@@ -142,10 +179,11 @@ fn read_tree(path: &Path, id: &str, number: u32) -> Result<Option<String>, Error
     let tree = db
         .query_row(
             "SELECT json_object('id', public_id, 'title', title, 'seed', seed, 'limit', flower_limit,
-                                'number', number, 'messages', json_array(), 'writable', json('false'))
+                                'number', number, 'background', ?3, 'holder', ?4,
+                                'messages', json_array(), 'writable', json('false'))
              FROM forms JOIN trees ON forms.id = trees.form_id
              WHERE public_id = ?1 AND number = ?2",
-            (id, number),
+            (id, number, DEFAULT_BACKGROUND, DEFAULT_HOLDER),
             |row| row.get(0),
         )
         .optional()?;
@@ -173,6 +211,14 @@ fn open_database(path: &Path) -> Result<Connection, Error> {
         tx.execute_batch("ALTER TABLE feedback RENAME TO legacy_feedback")?;
     }
     tx.execute_batch(include_str!("../sql/trees.sql"))?;
+    if !tx.column_exists(None, "forms", "background")? {
+        tx.execute_batch(
+            "ALTER TABLE forms ADD COLUMN background TEXT NOT NULL DEFAULT 'valley'
+                 CHECK (background IN ('valley', 'blossom', 'moonrise'));
+             ALTER TABLE forms ADD COLUMN holder TEXT NOT NULL DEFAULT 'jade'
+                 CHECK (holder IN ('jade', 'terracotta', 'porcelain'));",
+        )?;
+    }
     tx.execute_batch(include_str!("../sql/schema.sql"))?;
     tx.commit()?;
     Ok(db)

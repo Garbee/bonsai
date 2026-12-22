@@ -6,10 +6,18 @@ use crate::{Error, writable_database};
 
 // Return one tree at a time, including the flower just added on a final submission.
 pub fn snapshot(db: &Connection, id: &str, number: u32) -> rusqlite::Result<String> {
+    // A server can read and accept messages before an operator runs the initializer.
+    let appearance = if db.column_exists(None, "forms", "background")? {
+        "'background', f.background, 'holder', f.holder"
+    } else {
+        "'background', 'valley', 'holder', 'jade'"
+    };
     db.query_row(
-        "SELECT json_object(
+        &format!(
+            "SELECT json_object(
              'id', f.public_id, 'title', f.title, 'seed', t.seed,
              'limit', t.flower_limit, 'number', t.number,
+             {appearance},
              'writable', json(iif(k.form_id IS NULL, 'false', 'true')),
              'messages', json((
                  SELECT json_group_array(json_object(
@@ -20,7 +28,8 @@ pub fn snapshot(db: &Connection, id: &str, number: u32) -> rusqlite::Result<Stri
          )
          FROM forms f JOIN trees t ON t.form_id = f.id
          LEFT JOIN form_keys k ON k.form_id = f.id
-         WHERE f.public_id = ?1 AND t.number = ?2",
+         WHERE f.public_id = ?1 AND t.number = ?2"
+        ),
         (id, number),
         |row| row.get(0),
     )

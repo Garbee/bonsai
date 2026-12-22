@@ -1,12 +1,15 @@
 use crate::{DEFAULT_ADDRESS, DEFAULT_DATABASE_PATH, DEFAULT_LIMIT, Error};
 
 const SERVE: &str = "serve [ADDRESS]";
-const CREATE: &str = "create-tree TITLE [LIMIT]";
+const CREATE: &str = "create-tree TITLE [LIMIT] [OPTIONS]";
 const SHOW: &str = "show-tree TREE_ID";
 const ROTATE: &str = "rotate-tree-key TREE_ID";
 const HELP: &str = "help [COMMAND]";
 const TREE_ID: &str = "The 32 characters after ?tree= in the public link.";
-const CREATE_EXAMPLE: &str = r#"./server create-tree "Gratitude Tree" 10"#;
+const CREATE_EXAMPLE: &str =
+    r#"./server create-tree "Gratitude Tree" 10 --background blossom --holder terracotta"#;
+const APPEARANCE: &str = "  --background NAME   valley (default), blossom or moonrise
+  --holder NAME       jade (default), terracotta or porcelain";
 const SERVE_EXAMPLE: &str = "./server serve 127.0.0.1:8080";
 
 pub fn overview() {
@@ -17,17 +20,20 @@ usage: server [COMMAND]
   Run server without a command to initialize the SQLite database and exit.
 
 Commands
-  {SERVE:<27}Start the web app and serve the API.
-  {CREATE:<27}Print a new tree's public path and private key.
-  {SHOW:<27}Print the first tree as JSON, or null if missing.
-  {ROTATE:<27}Replace the private key (alias rotate-key).
-  {HELP:<27}Show help. You can also use -h or --help.
+  {SERVE:<37}Start the web app and serve the API.
+  {CREATE:<37}Print a new tree's public path and private key.
+  {SHOW:<37}Print the first tree as JSON, or null if missing.
+  {ROTATE:<37}Replace the private key (alias rotate-key).
+  {HELP:<37}Show help. You can also use -h or --help.
 
 Arguments
   ADDRESS   Host and port to listen on (default {DEFAULT_ADDRESS}).
   TITLE     Tree name, 1 to 32 characters. Quote names with spaces.
   LIMIT     Number of flowers per tree, 1 to 25 (default {DEFAULT_LIMIT}).
   TREE_ID   {TREE_ID}
+
+Tree appearance
+{APPEARANCE}
 
 Examples
   {CREATE_EXAMPLE}
@@ -59,7 +65,10 @@ Example
             format!(
                 "Choose a TITLE of 1 to 32 characters. Quote names with spaces.
 Choose a LIMIT of 1 to 25 flowers per tree (default {DEFAULT_LIMIT}).
-When a tree fills up, the next one uses the same link and key.
+When a tree fills up, the next one uses the same link, key and appearance.
+
+Options
+{APPEARANCE}
 
 Append the public path on the first line to your server URL for readers.
 Save the private access key on the second line. Contributors need it to

@@ -96,6 +96,24 @@ test("the 3D rendering changes with the viewing angle and repeats for the same s
   assert.deepEqual(render(drawModel, modelBonsai(tree), 0, 25), front);
 });
 
+test("each 3D holder has its own silhouette without moving the tree or its flowers", () => {
+  const { generateBonsai, modelBonsai, drawModel } = preview();
+  const tree = generateBonsai(42);
+  const original = render(drawModel, modelBonsai(tree), 0, 25);
+  const silhouettes = new Set();
+  for (const holder of ["jade", "terracotta", "porcelain"]) {
+    const model = modelBonsai({ ...tree, holder });
+    const { pixels, hits } = render(drawModel, model, 0, 25);
+    if (holder === "jade") assert.deepEqual(pixels, original.pixels);
+    assert.deepEqual(hits, original.hits);
+    const canopyEnd = 110 * 200 * 4;
+    assert.deepEqual(pixels.slice(0, canopyEnd), original.pixels.slice(0, canopyEnd));
+    const alpha = pixels.slice(canopyEnd).filter((_, i) => i % 4 === 3);
+    silhouettes.add(alpha.join(""));
+  }
+  assert.equal(silhouettes.size, 3);
+});
+
 test("foliage hides both the petals and the click target until the tree turns", () => {
   const { generateBonsai, modelBonsai, drawModel } = preview();
   const model = modelBonsai(generateBonsai(42));

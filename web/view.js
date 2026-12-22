@@ -83,7 +83,6 @@ function drawModel(canvas, model, angle, count = 0) {
 
 function createTreeView(canvas, flowers, toggle, rotation) {
   const fullWidth = canvas.width;
-  const description = canvas.getAttribute("aria-label");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let tree, model, drag, frame, picking;
   let angle = 0;
@@ -117,6 +116,12 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     canvas.style.cursor = "";
     angle = 0;
     model = rotation.hidden ? null : modelBonsai(tree);
+    const holder = tree.holder === "terracotta" ? "a rectangular terracotta tray"
+      : tree.holder === "porcelain" ? "a blue and white porcelain bowl" : "a teal ceramic pot";
+    const description = `Bonsai with a twisting trunk and green foliage in ${holder}.`;
+    canvas.setAttribute("aria-label", model
+      ? `3D ${description} Drag or use the left and right arrow keys to rotate. Press Home to reset.`
+      : description);
     draw();
   }
 
@@ -126,8 +131,6 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     canvas.classList.toggle("rotatable", !rotation.hidden);
     if (rotation.hidden) canvas.removeAttribute("tabindex");
     else canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", rotation.hidden ? description
-      : "3D bonsai. Drag or use the left and right arrow keys to rotate. Press Home to reset.");
     reset();
   };
 
@@ -197,10 +200,11 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     if (turned || canvas.width !== fullWidth) draw();
   };
 
-  return seed => {
+  return (seed, holder = "jade") => {
     toggle.hidden = false;
-    if (tree?.seed === seed) return model ? draw() : positionFlowers();
+    if (tree?.seed === seed && tree.holder === holder) return model ? draw() : positionFlowers();
     tree = generateBonsai(seed);
+    tree.holder = holder;
     reset();
   };
 }

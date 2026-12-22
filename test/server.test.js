@@ -35,11 +35,11 @@ async function serve(t, env, executable = binary) {
   return new URL(line.slice("Bonsai at ".length)).origin;
 }
 
-function create(base, title, limit) {
+function create(base, title, limit, appearance = {}) {
   return fetch(`${base}/api/trees`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, limit }),
+    body: JSON.stringify({ title, limit, ...appearance }),
   });
 }
 
@@ -77,7 +77,7 @@ test("server help explains the commands without opening a database", t => {
   assert.match(overview, /BONSAI_ALLOW_PUBLIC_TREE_CREATION/);
   assert.match(overview, /server create-tree "[^"]+" \d+/);
 
-  for (const syntax of ["serve [ADDRESS]", "create-tree TITLE [LIMIT]", "show-tree TREE_ID", "rotate-tree-key TREE_ID"]) {
+  for (const syntax of ["serve [ADDRESS]", "create-tree TITLE [LIMIT] [OPTIONS]", "show-tree TREE_ID", "rotate-tree-key TREE_ID"]) {
     assert.ok(overview.includes(syntax));
     const [command] = syntax.split(" ");
     const details = help("help", command);
@@ -88,6 +88,8 @@ test("server help explains the commands without opening a database", t => {
   assert.equal(help("rotate-key", "--help"), help("rotate-tree-key", "--help"));
   const create = help("create-tree", "--help");
   assert.match(create, /1 to 25 flowers/);
+  assert.match(create, /--background NAME/);
+  assert.match(create, /--holder NAME/);
   assert.equal(help("create-tree", "--help", "10"), create);
   assert.equal(help("create-tree", "Thanks", "-h"), create);
   assert.match(help("show-tree", "--help"), /\?tree=/);
@@ -163,7 +165,10 @@ test("the CLI can create a tree with public creation disabled", async t => {
   const id = new URL(link, base).searchParams.get("tree");
   const response = await fetch(`${base}/api/trees/${id}`);
   const tree = await response.json();
-  assert.deepEqual(tree, { id, title: "Thank you", limit: 25, seed: tree.seed, number: 1, messages: [], writable: true });
+  assert.deepEqual(tree, {
+    id, title: "Thank you", limit: 25, seed: tree.seed, number: 1, messages: [], writable: true,
+    background: "valley", holder: "jade",
+  });
   assert.ok(Number.isInteger(tree.seed) && tree.seed >= 0 && tree.seed <= 0xffffffff);
   assert.equal((await create(base, "Another", 5)).status, 403);
   const key = keyLine.split(" ").at(-1);
@@ -174,6 +179,78 @@ test("the CLI can create a tree with public creation disabled", async t => {
   assert.equal((await postMessage(base, id, replacement)).status, 201);
   const saved = JSON.parse(execFileSync(binary, ["show-tree", id], { env, encoding: "utf8" }));
   assert.deepEqual(saved, { ...tree, messages: Array(2).fill({ text: "Thanks!", sender: "Anonymous" }) });
+});
+
+test("the CLI accepts independent background and holder choices with or without a limit", t => {
+  const env = environment(t);
+  function plant(...options) {
+    const output = execFileSync(binary, ["create-tree", "Spring", ...options], { env, encoding: "utf8", stdio: "pipe" });
+    const id = output.split("\n")[0].slice("/?tree=".length);
+    return JSON.parse(execFileSync(binary, ["show-tree", id], { env, encoding: "utf8" }));
+  }
+  for (const args of [
+    ["--holder", "gold"], ["--background", "unknown"], ["--background"],
+    ["--holder", "jade", "--holder", "terracotta"], ["--typo", "valley"],
+  ]) {
+    assert.throws(() => plant(...args));
+  }
+  assert.equal(existsSync(env.BONSAI_DATABASE_PATH), false);
+  const spring = plant("--background", "blossom");
+  assert.equal(spring.background, "blossom");
+  assert.equal(spring.holder, "jade");
+  assert.equal(spring.limit, 25);
+  const night = plant("7", "--holder", "terracotta", "--background", "moonrise");
+  assert.equal(night.background, "moonrise");
+  assert.equal(night.holder, "terracotta");
+  assert.equal(night.limit, 7);
+});
+
+test("a shared link keeps its appearance through messages, rollover and restart", async t => {
+  const env = environment(t);
+  const base = await serve(t, { ...env, BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  for (const appearance of [
+    { background: "pink" }, { holder: "stone" }, { background: 3 }, { holder: null },
+  ]) {
+    assert.equal((await create(base, "Invalid", 1, appearance)).status, 400);
+  }
+  assert.equal(existsSync(env.BONSAI_DATABASE_PATH), false);
+  const created = await create(base, "Spring", 1, { background: "blossom", holder: "porcelain" });
+  assert.equal(created.status, 201);
+  const id = new URL(created.headers.get("location"), base).searchParams.get("tree");
+  const { accessKey } = await created.json();
+  const posted = await postMessage(base, id, accessKey);
+  assert.equal(posted.status, 201);
+  const reader = await serve(t, env);
+  const url = `${reader}/api/trees/${id}`;
+  for (const response of [posted, await fetch(url), await fetch(`${url}/2`)]) {
+    const tree = await response.json();
+    assert.equal(tree.background, "blossom");
+    assert.equal(tree.holder, "porcelain");
+  }
+});
+
+test("existing keyed trees keep their original look and messages before and after upgrade", async t => {
+  const env = environment(t);
+  const base = await serve(t, { ...env, BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  const created = await create(base, "Existing", 5);
+  const id = new URL(created.headers.get("location"), base).searchParams.get("tree");
+  const { accessKey } = await created.json();
+  const db = new DatabaseSync(env.BONSAI_DATABASE_PATH);
+  t.after(() => db.close());
+  db.exec("ALTER TABLE forms DROP COLUMN background; ALTER TABLE forms DROP COLUMN holder;");
+  const read = async () => (await fetch(`${base}/api/trees/${id}`)).json();
+  const old = await read();
+  assert.equal(old.background, "valley");
+  assert.equal(old.holder, "jade");
+  assert.ok(!db.prepare("PRAGMA table_info(forms)").all().some(row => row.name === "holder"));
+  const posted = await postMessage(base, id, accessKey);
+  assert.equal(posted.status, 201);
+  const saved = { ...old, messages: [{ text: "Thanks!", sender: "Anonymous" }] };
+  assert.deepEqual(await posted.json(), saved);
+  const other = await create(base, "New", 1, { background: "moonrise", holder: "terracotta" });
+  assert.equal(other.status, 201);
+  assert.deepEqual(await read(), saved);
+  assert.equal((await postMessage(base, id, accessKey)).status, 201);
 });
 
 test("rotating one tree's key leaves another tree on the same server untouched", async t => {
@@ -288,6 +365,7 @@ test("a public link can read, but only its form's key can add a shared message",
   const first = await posted.json();
   assert.deepEqual(first, {
     id, title: "Thanks", seed: first.seed, limit: 1, number: 1, writable: true,
+    background: "valley", holder: "jade",
     messages: [{ text: "春 🌸", sender: "Pat" }],
   });
   const reader = await serve(t, env);

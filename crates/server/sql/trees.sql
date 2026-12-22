@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS forms (
     recipient_mode TEXT NOT NULL CHECK (recipient_mode IN ('person', 'group', 'open')),
     fixed_recipient TEXT CHECK (length(trim(fixed_recipient, char(9, 10, 11, 12, 13, 32))) > 0),
     default_flower_limit INTEGER NOT NULL DEFAULT 25 CHECK (default_flower_limit BETWEEN 1 AND 25),
+    background TEXT NOT NULL DEFAULT 'valley' CHECK (background IN ('valley', 'blossom', 'moonrise')),
+    holder TEXT NOT NULL DEFAULT 'jade' CHECK (holder IN ('jade', 'terracotta', 'porcelain')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK ((recipient_mode = 'open') = (fixed_recipient IS NULL))
 ) STRICT;

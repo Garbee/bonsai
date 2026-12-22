@@ -17,7 +17,10 @@ use axum::{
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::spawn_blocking};
 
-use crate::{DEFAULT_LIMIT, KEY_BYTES, NewTree, messages::Message, read_tree};
+use crate::{
+    DEFAULT_BACKGROUND, DEFAULT_HOLDER, DEFAULT_LIMIT, KEY_BYTES, NewTree, messages::Message,
+    read_tree,
+};
 
 #[derive(Clone)]
 struct App {
@@ -79,6 +82,8 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("flower.svg", "image/svg+xml"),
     asset!("mark.svg", "image/svg+xml"),
     asset!("landscape.webp", "image/webp"),
+    asset!("blossom.webp", "image/webp"),
+    asset!("moonrise.webp", "image/webp"),
 ];
 
 async fn asset(uri: Uri) -> Result<impl IntoResponse, StatusCode> {
@@ -237,7 +242,15 @@ async fn parse_tree(request: Request) -> Option<NewTree> {
             limit as u8
         }
     };
-    NewTree::new(title, limit).ok()
+    let background = match value.get("background") {
+        None => DEFAULT_BACKGROUND,
+        Some(name) => name.as_str()?,
+    };
+    let holder = match value.get("holder") {
+        None => DEFAULT_HOLDER,
+        Some(name) => name.as_str()?,
+    };
+    NewTree::new(title, limit, background, holder).ok()
 }
 
 fn internal_error(error: impl Display) -> StatusCode {

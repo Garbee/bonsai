@@ -15,7 +15,7 @@
   <script defer src="tree.js"></script>
 </head>
 <body>
-  <div class="scene" aria-hidden="true">
+  <div id="landscape" class="scene" data-background="valley" aria-hidden="true">
     <div class="sun"></div>
     <svg class="birds" viewBox="0 0 150 92" fill="currentColor">
       <path d="M4 35q12-1 19 7 9-7 19-5-12 2-19 9Q16 38 4 35Zm42-13q11-4 17 1 4-8 15-10-9 5-14 14-7-5-18-5Zm-7 43q7-3 13 1 6-6 11-6-7 4-10 9-7-4-14-4Zm57-23q9 0 13 5 3-4 11-4-7 2-11 7-4-5-13-8Z"/>
@@ -53,7 +53,7 @@
 
     <div class="tree">
       <canvas class="bonsai" width="2000" height="1600" role="img"
-              aria-label="Bonsai with a twisting trunk and green foliage in a teal ceramic pot."></canvas>
+              aria-label="Bonsai with a twisting trunk and green foliage."></canvas>
       <div id="flowers"></div>
       <div id="rotation" hidden>
         <button aria-label="Rotate tree left" id="rotate-left">
@@ -92,14 +92,40 @@
 
   <dialog id="plant" aria-labelledby="plant-title">
     <button class="close" aria-label="Close">×</button>
-    <h2 id="plant-title">New tree</h2>
+    <div class="preview" aria-hidden="true">
+      <div class="scene" data-background="valley"></div>
+      <p id="preview-title"></p>
+      <div class="tree"><canvas class="bonsai" width="800" height="640"></canvas></div>
+      <p class="note">Each tree grows in its own shape.</p>
+    </div>
     <form>
-      <label>Tree name
-        <input name="title" required maxlength="32" pattern=".*\S.*" placeholder="Gratitude Tree" autofocus>
-      </label>
-      <label>Flower limit
-        <input name="limit" type="number" min="1" max="25" value="25" required>
-      </label>
+      <h2 id="plant-title">New tree</h2>
+      <div class="details">
+        <label>Tree name
+          <input name="title" required maxlength="32" pattern=".*\S.*" placeholder="Gratitude Tree" autofocus>
+        </label>
+        <label>Flower limit
+          <input name="limit" type="number" min="1" max="25" value="25" required>
+        </label>
+      </div>
+      <fieldset>
+        <legend>Background</legend>
+        <label><input type="radio" name="background" value="valley" checked>
+          <img loading="lazy" src="landscape.webp" alt="">Valley</label>
+        <label><input type="radio" name="background" value="blossom">
+          <img loading="lazy" src="blossom.webp" alt="">Blossom</label>
+        <label><input type="radio" name="background" value="moonrise">
+          <img loading="lazy" src="moonrise.webp" alt="">Moonrise</label>
+      </fieldset>
+      <fieldset>
+        <legend>Holder</legend>
+        <label><input type="radio" name="holder" value="jade" checked>
+          <canvas width="360" height="108" aria-hidden="true"></canvas>Jade</label>
+        <label><input type="radio" name="holder" value="terracotta">
+          <canvas width="360" height="108" aria-hidden="true"></canvas>Terracotta</label>
+        <label><input type="radio" name="holder" value="porcelain">
+          <canvas width="360" height="108" aria-hidden="true"></canvas>Porcelain</label>
+      </fieldset>
       <p class="note">Anyone with the link can read the messages. Each new tree gets its own private key for adding messages.</p>
       <p id="plant-error" role="alert" hidden>Couldn’t create a tree. Try refreshing the page.</p>
       <button class="primary">Create tree</button>

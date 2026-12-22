@@ -6,11 +6,18 @@ the [schema tests][tests] and [HTTP tests][http-tests] on disposable databases.
 
 ## Public reads and private write access
 
-`server create-tree TITLE [LIMIT]` creates an open-ended form, its first
+`server create-tree TITLE [LIMIT] [OPTIONS]` creates an open-ended form, its first
 tree and a key in one transaction. The CLI prints the public path and
 the key on separate lines. The [web server][http] allows `POST /api/trees`
 only when `BONSAI_ALLOW_PUBLIC_TREE_CREATION=true`. Its 201 response has
 the public path in `Location` and the private `accessKey` in the JSON body.
+
+The optional JSON fields `background` and `holder` correspond to the
+`--background` and `--holder` command options. A background can be
+`valley` (default), `blossom` or `moonrise`. A holder can be `jade`
+(default), `terracotta` or `porcelain`. The form stores both choices
+so every numbered tree under the link returns them, including in the
+response to a message submission.
 
 The server generates 20 random bytes independently of the public ID and
 encodes them as 40 lowercase hexadecimal characters. It stores a BLAKE3
@@ -38,7 +45,7 @@ indicates whether the form has a key.
 
 | Table | One row represents | Identity |
 | --- | --- | --- |
-| `forms` | A feedback form, its intended recipient and its default flower limit | A stable `public_id` for sharing |
+| `forms` | A feedback form with its recipient, flower limit, background and holder | A stable `public_id` for sharing |
 | `form_keys` | The current key hash for one form and all its trees | The form ID |
 | `trees` | One tree in the form's history, with its own seed, limit and freeze time | A form and a tree number, starting at 1 |
 | `feedback` | One message and its flower, with an optional sender name | A tree and a position, starting at 1 |
@@ -116,8 +123,10 @@ ORDER BY position;
 
 The initializer renames the original `feedback(id, message)` table to
 `legacy_feedback`. Its rows have no form or recipient and stay private.
-Public lookups leave the database untouched. Older forms remain readable
-and need a key from `rotate-tree-key` before accepting shared messages.
+Public lookups leave the database untouched. Forms created before the
+appearance options were added use `valley` and `jade` both before and after
+initialization. Forms without a key remain readable and need a key from
+`rotate-tree-key` before accepting shared messages.
 Existing browser-only messages stay in local private copies under
 **My trees**. The browser stores just a bookmark and last seen count for
 each shared tree it opens.

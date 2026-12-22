@@ -20,6 +20,22 @@ Append it to `http://127.0.0.1:5173` to open the tree locally. The second
 line contains the private access key. **Save the key now.** The server
 stores only its hash. The flower limit is optional and defaults to 25.
 
+To choose a background and holder, add either or both options after the
+tree name and optional flower limit.
+
+```sh
+pnpm start create-tree "Gratitude Tree" 10 --background blossom --holder porcelain
+```
+
+| Option | Default | Other choices |
+| --- | --- | --- |
+| `--background` | `valley` | `blossom`, `moonrise` |
+| `--holder` | `jade` | `terracotta`, `porcelain` |
+
+Everyone opening the link sees the same background and holder in 2D and
+3D. When a tree fills up, the next tree keeps both choices. Existing trees
+keep the valley landscape and jade pot.
+
 Share the public link with readers. Send the key separately to contributors.
 Choose **Leave a message** and enter the key each time you add a flower.
 Anyone with the link can select the flower to read the message and sender
@@ -104,8 +120,10 @@ Only the exact value `true` enables public creation. Otherwise the button
 stays hidden and the server rejects `POST /api/trees` with HTTP 403.
 Restart without the variable to turn creation off. Existing links, the
 server command and automatic rollover keep working in either mode.
-**New tree** shows the public link and the private key separately after
-creation. Enabling public creation still requires a key for every message.
+In **New tree**, select a background and holder to preview them together
+on a sample tree. Your tree gets its own branch shape when you create it.
+The app then shows the public link and the private key separately.
+Enabling public creation still requires a key for every message.
 
 ## How trees grow
 

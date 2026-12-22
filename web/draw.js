@@ -1,11 +1,4 @@
-function drawBonsai(canvas, tree) {
-  const ctx = canvas.getContext("2d");
-  const random = randomRange(tree.seed ^ 0xa55a);
-  ctx.setTransform(canvas.width / 1000, 0, 0, canvas.height / 800, 0, 0);
-  ctx.clearRect(0, 0, 1000, 800);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-
+function brushes(ctx) {
   function fill(color, stroke, width, path) {
     ctx.fillStyle = color;
     ctx.fill(path);
@@ -22,45 +15,92 @@ function drawBonsai(canvas, tree) {
     fill(color, stroke, width, path);
   }
 
+  return { fill, oval };
+}
+
+function drawHolder(ctx, holder, random) {
+  const { fill, oval } = brushes(ctx);
+  const ink = "#30291c";
+
   function glaze(...colors) {
     const gradient = ctx.createLinearGradient(190, 0, 810, 0);
     colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
     return gradient;
   }
 
-  function pot() {
-    const ink = "#30291c";
-    const gold = "#dca759";
-    const ceramic = glaze("#142e2d", "#216364", "#438080", "#236666", "#163f40", "#102527");
-    for (const x of [300, 700]) {
-      ctx.fillStyle = "#193637";
-      ctx.beginPath();
-      ctx.roundRect(x - 42, 759, 84, 30, 7);
-      ctx.fill();
-      ctx.fillStyle = "#584530";
-      ctx.fillRect(x - 36, 785, 72, 5);
-    }
-    const bowl = new Path2D("M191 669 Q210 756 266 764 C378 778 622 778 734 764 Q790 756 809 669Z");
-    fill(ceramic, ink, 4, bowl);
+  // Give every finish the same number of flecks so the subsequent bark and
+  // foliage still use exactly the original sequence of brush strokes.
+  function bowl(path, color) {
+    const shape = new Path2D(path);
+    fill(color, ink, 4, shape);
     ctx.save();
-    ctx.clip(bowl);
+    ctx.clip(shape);
     const shade = ctx.createLinearGradient(0, 680, 0, 775);
     shade.addColorStop(0, "#091c1eca");
     shade.addColorStop(.38, "#ffffff09");
     shade.addColorStop(.83, "#1518136e");
     shade.addColorStop(1, "#080c0aee");
-    fill(shade, null, 0, bowl);
+    fill(shade, null, 0, shape);
     for (let i = 0; i < 3800; i++) {
       ctx.fillStyle = i % 2 ? "#ffe4a92b" : "#081a1a3b";
       ctx.fillRect(random(193, 807), random(690, 773), random(.5, 3), random(.5, 2));
     }
     ctx.restore();
-    const rim = new Path2D("M181 657 H819 L816 674 C796 716 204 716 184 674Z");
-    fill(ceramic, ink, 4, rim);
-    fill(gold, null, 0, new Path2D("M187 673 C227 707 773 707 813 673 C783 712 217 712 187 673"));
-    oval(500, 657, 319, 35, glaze("#255258", "#9bb7a1", "#395e56"), ink, 3);
-    oval(500, 657, 301, 26, "#33261b", "#eed8a0", 3);
   }
+
+  if (holder === "terracotta") {
+    const clay = glaze("#753421", "#d27749", "#cf6a40", "#b35030", "#69291d");
+    const edge = glaze("#9a4329", "#ffb779", "#e48250", "#b35030");
+    fill(clay, ink, 4, new Path2D("M239 744 H761 L766 777 L749 788 H251 L234 777Z"));
+    fill("#53271c", null, 0, new Path2D("M234 775 H766 L749 786 H251Z"));
+    bowl("M190 658 H810 L772 759 L750 770 H250 L228 759Z", clay);
+    fill("#5c211c66", null, 0, new Path2D("M210 681 L242 700 L251 768 L229 757Z M790 681 L758 700 L749 768 L771 757Z"));
+    fill("#84362252", "#e39361", 3, new Path2D("M268 710 H732 L723 753 H277Z"));
+    fill(clay, ink, 4, new Path2D("M164 653 H836 L829 678 L795 696 H205 L171 678Z"));
+    fill(edge, ink, 3, new Path2D("M164 653 L209 622 H791 L836 653 L799 677 H201Z"));
+    fill("#41231a", "#783221", 3, new Path2D("M192 651 L220 629 H780 L808 651 L783 671 H217Z"));
+    return;
+  }
+
+  if (holder === "porcelain") {
+    const cobalt = glaze("#131e3e", "#3866a1", "#21477e", "#111934");
+    const china = glaze("#736f6b", "#f1e6cf", "#fffdf1", "#ebe2d2", "#a4a6ad", "#625f62");
+    fill(cobalt, ink, 4, new Path2D("M350 739 H650 Q646 761 673 777 C663 797 337 797 327 777 Q354 761 350 739Z"));
+    bowl("M177 656 C210 741 354 770 500 770 S790 741 823 656Z", china);
+    fill(cobalt, null, 0, new Path2D("M210 692 C310 745 690 745 790 692 C695 756 305 756 210 692"));
+    fill(cobalt, null, 0, new Path2D("M233 714 C338 760 662 760 767 714 C649 778 351 778 233 714"));
+    oval(500, 657, 330, 47, cobalt, ink, 3);
+    oval(500, 652, 328, 41, china, "#23467c", 3);
+    oval(500, 652, 307, 31, "#33261b", "#31558c", 4);
+    return;
+  }
+
+  const ceramic = glaze("#142e2d", "#216364", "#438080", "#236666", "#163f40", "#102527");
+  for (const x of [300, 700]) {
+    ctx.fillStyle = "#193637";
+    ctx.beginPath();
+    ctx.roundRect(x - 42, 759, 84, 30, 7);
+    ctx.fill();
+    ctx.fillStyle = "#584530";
+    ctx.fillRect(x - 36, 785, 72, 5);
+  }
+  bowl("M191 669 Q210 756 266 764 C378 778 622 778 734 764 Q790 756 809 669Z", ceramic);
+  const rim = new Path2D("M181 657 H819 L816 674 C796 716 204 716 184 674Z");
+  fill(ceramic, ink, 4, rim);
+  fill("#dca759", null, 0, new Path2D("M187 673 C227 707 773 707 813 673 C783 712 217 712 187 673"));
+  oval(500, 657, 319, 35, glaze("#255258", "#9bb7a1", "#395e56"), ink, 3);
+  oval(500, 657, 301, 26, "#33261b", "#eed8a0", 3);
+}
+
+function drawBonsai(canvas, tree) {
+  const ctx = canvas.getContext("2d");
+  const random = randomRange(tree.seed ^ 0xa55a);
+  ctx.setTransform(canvas.width / 1000, 0, 0, canvas.height / 800, 0, 0);
+  ctx.clearRect(0, 0, 1000, 800);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  const { fill, oval } = brushes(ctx);
 
   // Interpolate both the centerline and thickness through each timber joint.
   // The bark and its highlights follow the same curve as the wood underneath.
@@ -195,7 +235,7 @@ function drawBonsai(canvas, tree) {
     }
   }
 
-  pot();
+  drawHolder(ctx, tree.holder, random);
   oval(500, 638, 242, 37, "#3b491e");
   for (let i = 0; i < 80; i++) {
     const x = random(229, 771);

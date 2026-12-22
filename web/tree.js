@@ -3,9 +3,10 @@ const warnStorage = () => { get("storage-warning").hidden = false; };
 const localPreview = location.protocol === "file:";
 const garden = loadGarden(warnStorage, localPreview);
 const renderTree = createTreeView(
-  document.querySelector(".bonsai"), get("flowers"), get("view-3d"), get("rotation"),
+  document.querySelector("main .bonsai"), get("flowers"), get("view-3d"), get("rotation"),
 );
 const plant = get("plant");
+const plantForm = plant.querySelector("form");
 const compose = get("compose");
 const collection = get("collection");
 const created = get("created");
@@ -44,7 +45,8 @@ function showTree(tree) {
   get("next").hidden = !full || (!tree.id && tree.next === undefined);
   get("hint").textContent = treeHint(tree);
   get("flowers").replaceChildren(...tree.messages.map(flower));
-  renderTree(tree.seed);
+  get("landscape").dataset.background = tree.background ?? "valley";
+  renderTree(tree.seed, tree.holder);
 }
 
 async function openShared(id, number = 1) {
@@ -113,21 +115,53 @@ get("my-trees").onclick = () => {
   collection.showModal();
 };
 
+// Only build the sample and paint the holder thumbnails if the dialog is used.
+let sample;
+function previewTree() {
+  const { title, background, holder } = plantForm.elements;
+  const scene = plant.querySelector(".scene");
+  if (!sample) {
+    sample = generateBonsai(42);
+    for (const layer of get("landscape").children) scene.append(layer.cloneNode(true));
+    for (const option of holder) {
+      const canvas = option.nextElementSibling;
+      const ctx = canvas.getContext("2d");
+      // Frame the pot around (500, 700) in the full tree drawing.
+      const scale = canvas.width / 750;
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-500, -700);
+      ctx.lineJoin = "round";
+      drawHolder(ctx, option.value, randomRange(42));
+    }
+  }
+  get("preview-title").textContent = title.value.trim() || title.placeholder;
+  scene.dataset.background = background.value;
+  if (sample.holder !== holder.value) {
+    sample.holder = holder.value;
+    drawBonsai(plant.querySelector(".bonsai"), sample);
+  }
+}
+
 get("new-tree").onclick = () => {
   get("plant-error").hidden = true;
+  previewTree();
   plant.showModal();
 };
-plant.querySelector("form").onsubmit = async event => {
+plantForm.oninput = previewTree;
+plantForm.onsubmit = async event => {
   event.preventDefault();
-  const form = event.currentTarget;
-  const { title, limit } = form.elements;
+  const { title, limit, background, holder } = plantForm.elements;
   setSending(plant, true);
   try {
     const response = await fetch("/api/trees", {
       method: "POST",
       signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: title.value.trim(), limit: limit.valueAsNumber }),
+      body: JSON.stringify({
+        title: title.value.trim(), limit: limit.valueAsNumber,
+        background: background.value, holder: holder.value,
+      }),
     });
     if (response.status !== 201) throw new Error("Tree creation failed");
     const { accessKey } = await response.json();
