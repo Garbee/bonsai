@@ -407,7 +407,7 @@ test("a public link can read, but only its form's key can add a shared message",
     assert.equal(await response.text(), "");
   }
   for (const body of [
-    {}, { text: "  \n" }, { text: "a\0" }, { text: 5 }, { text: "🌸".repeat(501) },
+    {}, { text: "  \n" }, { text: "a\0" }, { text: 5 }, { text: "a".repeat(301) },
     { text: "OK", sender: 22 }, { text: "OK", sender: "a".repeat(61) }, { text: "OK", extra: "a".repeat(25000) },
   ]) {
     assert.equal((await postMessage(base, id, accessKey, body)).status, 400);
@@ -433,6 +433,18 @@ test("a public link can read, but only its form's key can add a shared message",
   assert.deepEqual(second.messages, [{ text: "Thanks!", sender: "Anonymous" }]);
   assert.deepEqual(await (await fetch(`${shared}/2`)).json(), second);
   assert.deepEqual(await (await fetch(shared)).json(), first);
+});
+
+test("messages accept exactly 300 UTF-16 code units and reject one more", async t => {
+  const base = await serve(t, { ...environment(t), BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  const created = await create(base, "Thanks", 5);
+  const id = new URL(created.headers.get("location"), base).searchParams.get("tree");
+  const { accessKey } = await created.json();
+  const text = "🌸".repeat(150);
+  assert.equal((await postMessage(base, id, accessKey, { text: text + "!" })).status, 400);
+  const posted = await postMessage(base, id, accessKey, { text });
+  assert.equal(posted.status, 201);
+  assert.deepEqual((await posted.json()).messages, [{ text, sender: "Anonymous" }]);
 });
 
 test("old forms stay read-only until the operator issues a key", async t => {

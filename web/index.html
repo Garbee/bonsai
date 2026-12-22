@@ -168,9 +168,12 @@
     <button class="close" aria-label="Close">×</button>
     <h2 id="compose-title">Leave a message</h2>
     <form method="dialog">
-      <label>Message
-        <textarea name="message" rows="4" placeholder="What are you grateful for?" required maxlength="1000" autofocus></textarea>
-      </label>
+      <div class="message-heading">
+        <label for="message-text">Message</label>
+        <span class="note" id="message-count"></span>
+      </div>
+      <textarea id="message-text" name="message" rows="4" placeholder="What are you grateful for?"
+                aria-describedby="message-count" required maxlength="300" autofocus></textarea>
       <label>Your name <span>(optional)</span>
         <input name="sender" maxlength="60" placeholder="Anonymous">
       </label>

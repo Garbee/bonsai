@@ -314,7 +314,7 @@ async fn parse_message(request: Request) -> Option<Message> {
     };
     if text.is_empty()
         || text.contains('\0')
-        || text.encode_utf16().count() > 1000
+        || text.encode_utf16().count() > 300
         || sender.contains('\0')
         || sender.encode_utf16().count() > 60
     {

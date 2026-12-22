@@ -36,7 +36,7 @@ and keys for other public IDs keep working.
 | `POST /api/trees/{id}/messages` | Requires `Authorization: Bearer <key>`. Returns the updated tree with HTTP 201 |
 
 Send a JSON object with a nonblank `text` and an optional `sender`.
-The limits are 1,000 and 60 UTF-16 code units respectively. An omitted
+The limits are 300 and 60 UTF-16 code units respectively. An omitted
 or blank sender displays as Anonymous. The [submission handler][messages]
 compares the supplied key’s hash with the form’s hash in the same write
 transaction as the insert. Missing, wrong or revoked keys return HTTP 403.

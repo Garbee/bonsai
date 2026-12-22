@@ -335,6 +335,9 @@ input, textarea {
 }
 dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
 .note { font-size: 14px; padding: 0; }
+.message-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
+.message-heading > * { margin-top: 0; }
+#message-count { font-variant-numeric: tabular-nums; }
 
 #plant { width: min(900px, 94vw); padding: 0; }
 #plant[open] { display: grid; grid-template-columns: 1fr 1.1fr; }

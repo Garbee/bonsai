@@ -273,8 +273,18 @@ get("open-tree").onclick = () => {
   location.assign(link);
 };
 
-get("write").onclick = () => compose.showModal();
-message.oninput = () => message.setCustomValidity(message.value.trim() ? "" : "Enter a message.");
+function updateMessageCount() {
+  get("message-count").textContent = `${message.value.length} of ${message.maxLength} characters`;
+}
+
+get("write").onclick = () => {
+  updateMessageCount();
+  compose.showModal();
+};
+message.oninput = () => {
+  updateMessageCount();
+  message.setCustomValidity(message.value.trim() ? "" : "Enter a message.");
+};
 compose.onclose = () => {
   messageForm.reset();
   message.setCustomValidity("");
