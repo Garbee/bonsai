@@ -76,44 +76,123 @@ test("3D blossom shapes vary by tree seed and message position", () => {
   assert.deepEqual(blossomSizes(42), sizes);
 });
 
-function render(drawModel, model, angle, count, ...growth) {
+function render(drawModel, model, angle, count, grown, bloom, time) {
   let pixels;
   const context = {
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     putImageData: image => { pixels = image.data; },
   };
   const canvas = { width: 200, height: 160, getContext: () => context };
-  const { hits, visible } = drawModel(canvas, model, angle, count, ...growth);
+  const { hits, visible } = drawModel(canvas, model, angle, count, grown, bloom, undefined, time);
   return { pixels, hits, visible };
 }
 
-test("button, keyboard and drag turns keep the original resolution on every frame", () => {
+test("wind rustles the 3D canopy and updates petal hits without moving the pot", () => {
+  const { generateBonsai, modelBonsai, drawModel } = preview();
+  const model = modelBonsai(generateBonsai(42));
+  const at = time => render(drawModel, model, 0, 12, 12, 1, time);
+  const first = at(0);
+  const gust = at(.4);
+  const canopyEnd = 110 * 200 * 4;
+  assert.notDeepEqual(first.pixels.slice(0, canopyEnd), gust.pixels.slice(0, canopyEnd));
+  assert.deepEqual(first.pixels.slice(canopyEnd), gust.pixels.slice(canopyEnd));
+  assert.notDeepEqual(first.hits, gust.hits);
+  for (let id = 1; id <= 12; id++) {
+    assert.equal(gust.hits.filter(hit => hit === id).length, gust.visible[id]);
+  }
+  assert.deepEqual(at(0), first);
+});
+
+test("petals ruffle as a 3D flower opens and its center stays put", () => {
+  const { generateBonsai, modelBonsai, drawModel, treeCamera } = preview();
+  const model = modelBonsai(generateBonsai(42));
+  // Isolate the flower so moving leaves can't account for a changed outline.
+  model.triangles = model.triangles.filter(i => model.vertices[i].flower === 1);
+  const at = (time, bloom) => render(drawModel, model, 0, 1, 0, bloom, time);
+  const { x, y } = treeCamera(0)(model.flowers[0]);
+  const center = Math.round(x / 5) + Math.round(y / 5) * 200;
+  const heart = frame => frame.pixels.slice(center * 4, center * 4 + 4);
+  assert.equal(at(.4, 0).visible[1], 0);
+  for (const bloom of [.5, 1]) {
+    const first = at(0, bloom), gust = at(.4, bloom);
+    assert.notDeepEqual(first.hits, gust.hits);
+    assert.equal(first.hits[center], 1);
+    assert.equal(gust.hits[center], 1);
+    assert.deepEqual(heart(first), heart(gust));
+  }
+});
+
+function interactiveView() {
   const app = preview();
-  let step;
-  const angles = [];
+  const frames = new Set(), angles = [], times = [];
+  const motion = { matches: false };
+  const doc = { hidden: false, addEventListener(name, callback) { this[name] = callback; } };
   Object.assign(app, {
     performance: { now: () => 0 },
-    matchMedia: () => ({ matches: false }),
-    requestAnimationFrame: callback => { step = callback; },
-    cancelAnimationFrame: () => { step = null; },
+    matchMedia: () => motion,
+    requestAnimationFrame: callback => { frames.add(callback); return callback; },
+    cancelAnimationFrame: callback => frames.delete(callback),
     modelBonsai: () => ({ foot: [{ x: 500, y: 750, z: 0 }], flowers: [] }),
     modelTarget: () => ({}),
-    drawModel: ({ width, height }, _, angle) => {
+    drawBonsai() {},
+    drawModel: ({ width, height }, _, angle, count, grown, bloom, target, time) => {
       assert.deepEqual([width, height], [2000, 1600]);
       angles.push(angle);
+      times.push(time);
       return { hits: [], visible: [] };
     },
   });
   const canvas = {
     width: 2000, height: 1600, clientWidth: 900, style: {},
+    ownerDocument: doc, classList: { toggle() {} }, removeAttribute() {},
     parentElement: { style: { setProperty() {} } },
     setAttribute() {}, setPointerCapture() {},
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 720 }),
   };
-  const right = {};
+  const right = {}, toggle = { setAttribute() {} };
   const rotation = { hidden: false, querySelector: id => id === "#rotate-right" ? right : {} };
-  const view = app.createTreeView(canvas, { children: [] }, {}, rotation, {});
+  const flowers = { children: [], childElementCount: 0, querySelector: () => null };
+  const view = app.createTreeView(canvas, flowers, toggle, rotation, {});
   view.render(42);
+  function step(now) {
+    assert.equal(frames.size, 1);
+    const [callback] = frames;
+    frames.clear();
+    callback(now);
+  }
+  return { angles, canvas, doc, frames, motion, right, step, times, toggle };
+}
+
+test("wind runs only in a visible 3D view with motion enabled", () => {
+  const { angles, doc, frames, motion, right, step, times, toggle } = interactiveView();
+  step(10);
+  assert.equal(times.length, 1);
+  step(100);
+  assert.ok(times[1] > times[0]);
+  assert.deepEqual(angles, [0, 0]);
+  doc.hidden = true;
+  doc.visibilitychange();
+  assert.equal(frames.size, 0);
+  doc.hidden = false;
+  doc.visibilitychange();
+  step(200);
+  motion.matches = true;
+  motion.onchange();
+  assert.equal(frames.size, 0);
+  right.onclick();
+  step(210);
+  assert.equal(times.at(-1), undefined);
+  assert.equal(frames.size, 0);
+  motion.matches = false;
+  motion.onchange();
+  step(300);
+  assert.ok(times.at(-1) > 0);
+  toggle.onclick();
+  assert.equal(frames.size, 0);
+});
+
+test("button, keyboard and drag turns keep the original resolution on every frame", () => {
+  const { canvas, right, step, angles, frames } = interactiveView();
   right.onclick();
   step(100);
   step(250);
@@ -121,12 +200,15 @@ test("button, keyboard and drag turns keep the original resolution on every fram
   step(100);
   step(250);
   canvas.onpointerdown({ isPrimary: true, button: 0, pointerId: 1, clientX: 100, clientY: 50 });
+  assert.equal(frames.size, 0);
   canvas.onpointermove({ pointerId: 1, clientX: 250 });
   step(300);
   canvas.onlostpointercapture({ pointerId: 1 });
   assert.ok(angles[1] > 0 && angles[1] < angles[2]);
   assert.ok(angles[3] < angles[2] && angles[3] > angles[4]);
   assert.ok(angles[5] > angles[4]);
+  step(400);
+  assert.equal(angles[6], angles[5]);
 });
 
 test("a new 3D blossom grows from its site without shrinking earlier flowers", () => {

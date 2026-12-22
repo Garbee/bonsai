@@ -85,8 +85,7 @@ function prepareProjection(model) {
   return points;
 }
 
-// Keep the full-resolution image and picking buffer across turns. Recreating
-// them for each frame would allocate 16 MB each time the pointer moves.
+// Keep the full-resolution image and picking buffer across frames.
 function modelTarget(canvas) {
   const { width, height } = canvas;
   const ctx = canvas.getContext("2d");
@@ -103,25 +102,83 @@ function modelTarget(canvas) {
   };
 }
 
-function drawModel(canvas, model, angle, count = 0, grown = count, bloom = 1, target = modelTarget(canvas)) {
+// Work from the planted positions every frame. Vertices on a leaf or
+// petal are consecutive, so each motion only needs computing once.
+function breeze(time) {
+  let anchor, gust, sway, swayCos, swaySin;
+  let leaf, liftCos, liftSin, petal, curl, twist;
+  return (vertex, point) => {
+    let { x, y, z } = vertex;
+    const base = vertex.shoot ?? vertex.petal.site;
+    if (anchor !== base) {
+      anchor = base;
+      // The same gust rolls through nearby leaves and blossoms.
+      const phase = .012 * base.x + .007 * base.z + .004 * base.y;
+      gust = .7 + .3 * Math.sin(1.35 * time - .55 * phase);
+      sway = gust * (.12 * Math.sin(2.4 * time - phase) + .04 * Math.sin(4.1 * time - 1.7 * phase));
+      swayCos = Math.cos(sway);
+      swaySin = Math.sin(sway);
+    }
+    if (vertex.petal) {
+      if (petal !== vertex.petal) {
+        petal = vertex.petal;
+        const flutter = time * petal.speed + petal.phase;
+        curl = sway * petal.radial.x + .18 * gust * Math.sin(flutter);
+        twist = .13 * gust * Math.cos(flutter + petal.phase);
+      }
+      // Curl the rim toward the flower normal and twist its two edges
+      // in opposite directions. The petal's root stays at the center.
+      const { normal } = base, { radial, side } = petal;
+      const rise = vertex.flex * curl + vertex.edge * twist;
+      const pull = vertex.lift * curl;
+      const drift = vertex.flex * twist * .55;
+      point.x = x + normal.x * rise - radial.x * pull + side.x * drift;
+      point.y = y + normal.y * rise - radial.y * pull + side.y * drift;
+      point.z = z + normal.z * rise - radial.z * pull + side.z * drift;
+      return point;
+    }
+    if (vertex.leaf) {
+      if (leaf !== vertex.leaf) {
+        leaf = vertex.leaf;
+        const lift = .14 * gust * Math.sin(time * leaf.speed + leaf.phase);
+        liftCos = Math.cos(lift);
+        liftSin = Math.sin(lift);
+      }
+      // Tilt along the blade's bearing, leaving its width unchanged.
+      const along = (x - leaf.x) * leaf.c + (z - leaf.z) * leaf.s;
+      const dy = y - leaf.y;
+      const shift = along * (liftCos - 1) - dy * liftSin;
+      x += leaf.c * shift;
+      z += leaf.s * shift;
+      y = leaf.y + along * liftSin + dy * liftCos;
+    }
+    point.x = base.x + (x - base.x) * swayCos - (y - base.y) * swaySin;
+    point.y = base.y + (x - base.x) * swaySin + (y - base.y) * swayCos;
+    point.z = z;
+    return point;
+  };
+}
+
+function drawModel(canvas, model, angle, count = 0, grown = count, bloom = 1, target = modelTarget(canvas), time) {
   const { width, height } = canvas;
   const { ctx, image, hits } = target;
   // Zero means background or tree. A positive ID matches a message button.
   hits.fill(0);
   const visible = new Uint32Array(count + 1);
   const project = treeCamera(angle);
+  const wind = time === undefined ? null : breeze(time);
   const cos = Math.cos(angle), sin = Math.sin(angle);
   const points = projections.get(model) ?? prepareProjection(model);
   for (let i = 0; i < points.length; i++) {
     const p = points[i], vertex = model.vertices[i];
     if (p.flower > count) break;
-    let point = vertex;
+    let point = wind && (vertex.shoot || vertex.petal) ? wind(vertex, p) : vertex;
     if (bloom < 1 && vertex.flower > grown) {
       const site = model.flowers[vertex.flower - 1];
       point = {
-        x: site.x + (vertex.x - site.x) * bloom,
-        y: site.y + (vertex.y - site.y) * bloom,
-        z: site.z + (vertex.z - site.z) * bloom,
+        x: site.x + (point.x - site.x) * bloom,
+        y: site.y + (point.y - site.y) * bloom,
+        z: site.z + (point.z - site.z) * bloom,
       };
     }
     const { x, y, z } = project(point);
@@ -145,13 +202,13 @@ function drawModel(canvas, model, angle, count = 0, grown = count, bloom = 1, ta
     p.g = vertex.g * light + shine;
     p.b = vertex.b * light + shine;
   }
-  const frame = { pixels: image.data, hits, visible };
+  const frame = { pixels: image.data, hits, visible, depth: target.depth };
   if (!target.rasterizer?.(points, model.triangles, frame, count)) {
     // A lost WebGL context can fall back on this same frame, at the same size.
     target.rasterizer = null;
     image.data.fill(0);
-    const depth = rasterize(points, model.triangles, width, height, frame, count);
-    contactShadows(image.data, depth, width);
+    target.depth = rasterize(points, model.triangles, width, height, frame, count);
+    contactShadows(image.data, target.depth, width);
   }
   ctx.putImageData(image, 0, 0);
   return { hits, visible };
@@ -182,7 +239,7 @@ function contactShadows(pixels, depth, width) {
 // The sun and the camera use the same triangle coverage and depth test.
 // Only the camera needs interpolated colors, texture and message IDs.
 function rasterize(points, triangles, width, height, frame, count = 0) {
-  const depth = new Float32Array(width * height).fill(-Infinity);
+  const depth = (frame?.depth ?? new Float32Array(width * height)).fill(-Infinity);
   const { hits, visible, pixels } = frame ?? {};
   for (let i = 0; i < triangles.length; i += 3) {
     let a = points[triangles[i]], b = points[triangles[i + 1]], c = points[triangles[i + 2]];
@@ -251,14 +308,16 @@ function rasterize(points, triangles, width, height, frame, count = 0) {
 
 function createTreeView(canvas, flowers, toggle, rotation, leaves) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let tree, model, drag, frame, picking, target, drawnAngle, blooming;
-  let angle = 0;
+  let tree, model, drag, frame, picking, target, drawnAngle, blooming, turning;
+  let angle = 0, windTime = 0, lastDraw = 0, nextWind = 0;
 
-  function positionFlowers() {
-    const sites = model ? model.flowers.map(treeCamera(angle)) : tree.flowers;
+  function positionFlowers(windOnly = false) {
+    const project = model && treeCamera(angle);
     Array.from(flowers.children).forEach((button, i) => {
-      button.hidden = !!model && !picking.visible[i + 1];
-      const { x, y } = sites[i];
+      const hidden = !!model && !picking.visible[i + 1];
+      if (button.hidden !== hidden) button.hidden = hidden;
+      if (windOnly && button.style.left) return;
+      const { x, y } = model ? project(model.flowers[i]) : tree.flowers[i];
       button.style.left = x / 10 + "%";
       button.style.top = y / 8 + "%";
     });
@@ -273,22 +332,55 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
     style.setProperty("--foot-width", width / 10 + "%");
   }
 
-  function draw(grown, bloom = 1) {
+  function draw({ now = performance.now(), grown, bloom = 1, windOnly = false } = {}) {
     if (model) {
       target ??= modelTarget(canvas);
-      picking = drawModel(canvas, model, angle, flowers.childElementCount, grown, bloom, target);
+      const start = performance.now();
+      // Limit the step after a pause or a slow frame so leaves don't jump.
+      windTime += Math.max(0, Math.min(100, now - lastDraw)) / 1000;
+      lastDraw = now;
+      const time = reducedMotion.matches ? undefined : windTime;
+      picking = drawModel(canvas, model, angle, flowers.childElementCount, grown, bloom, target, time);
+      // Cap idle redraws and give slower software renderers time for input.
+      nextWind = now + Math.max(1000 / 24, 2 * (performance.now() - start));
       drawnAngle = angle;
       blooming = bloom < 1 && grown !== undefined;
-      positionShadow();
+      if (!windOnly) positionShadow();
     } else {
       drawBonsai(canvas, tree, leaves);
     }
-    positionFlowers();
+    positionFlowers(windOnly);
   }
 
-  function reset() {
+  // One frame loop owns turns, blooms and wind. Hold the exact picking
+  // buffer under a pressed pointer until it moves or is released.
+  function schedule() {
     cancelAnimationFrame(frame);
-    drag = null;
+    if (!model || canvas.ownerDocument?.hidden) return;
+    if (turning || (drag ? angle !== drawnAngle : !reducedMotion.matches)) {
+      frame = requestAnimationFrame(step);
+    }
+  }
+
+  function step(now) {
+    if (turning) {
+      const { start, duration, from, by, grown } = turning;
+      const t = reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
+      const progress = 1 - (1 - t) ** 3;
+      angle = from + by * progress;
+      draw({ now, grown, bloom: progress });
+      if (t === 1) turning = null;
+    } else if (drag || now >= nextWind) {
+      draw({ now, windOnly: !drag });
+    }
+    schedule();
+  }
+
+  reducedMotion.onchange = schedule;
+  canvas.ownerDocument?.addEventListener("visibilitychange", schedule);
+
+  function reset() {
+    drag = turning = null;
     canvas.style.cursor = "";
     angle = 0;
     model = rotation.hidden ? null : modelBonsai(tree);
@@ -306,6 +398,7 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
       ? `3D ${description} Drag or use the left and right arrow keys to rotate. Press Home to reset.`
       : description);
     draw();
+    schedule();
   }
 
   toggle.onclick = () => {
@@ -320,17 +413,8 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
   };
 
   function turn(by, grown) {
-    cancelAnimationFrame(frame);
-    const start = performance.now(), from = angle;
-    const duration = grown === undefined ? 250 : 580;
-    function step(now) {
-      const t = reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
-      const progress = 1 - (1 - t) ** 3;
-      angle = from + by * progress;
-      draw(grown, progress);
-      if (t < 1) frame = requestAnimationFrame(step);
-    }
-    frame = requestAnimationFrame(step);
+    turning = { start: performance.now(), duration: grown === undefined ? 250 : 580, from: angle, by, grown };
+    schedule();
   }
 
   const increment = Math.PI / 6;
@@ -357,6 +441,7 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
 
   canvas.onpointerdown = event => {
     if (!model || !event.isPrimary || event.button !== 0) return;
+    turning = null;
     cancelAnimationFrame(frame);
     canvas.setPointerCapture(event.pointerId);
     drag = { id: event.pointerId, x: event.clientX, angle, flower: flowerAt(event) };
@@ -372,21 +457,21 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
     drag.flower = 0;
     canvas.style.cursor = "";
     angle = drag.angle + (event.clientX - drag.x) * Math.PI / canvas.clientWidth;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => draw());
+    schedule();
   };
   canvas.onpointerup = event => {
     if (drag?.id !== event.pointerId || !drag.flower || drag.flower !== flowerAt(event)) return;
     const flower = flowers.children[drag.flower - 1];
     drag = null;
     if (blooming) draw();
+    schedule();
     flower.click();
   };
   canvas.onlostpointercapture = event => {
     if (drag?.id !== event.pointerId) return;
     drag = null;
-    cancelAnimationFrame(frame);
     if (angle !== drawnAngle || blooming) draw();
+    schedule();
   };
 
   function reveal(index) {

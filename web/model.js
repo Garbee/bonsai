@@ -165,10 +165,12 @@ function modelBonsai(tree) {
 
   // Stagger the leaves up a shoot. Each blade arches over its central vein,
   // with one half catching more sky light than the other.
-  function spray(x, y, z, size, tone, count, bearing, slope) {
+  function spray(x, y, z, size, tone, count, bearing, slope, flexible = true) {
     const reach = Math.sqrt(1 - slope * slope) * size;
     const sx = Math.cos(bearing) * reach, sy = -size * slope, sz = Math.sin(bearing) * reach;
     const stem = vertex(x + sx, y + sy, z + sz, greens[2]);
+    const shoot = { x, y, z };
+    if (flexible) vertices[stem].shoot = shoot;
     const left = vertex(x - Math.sin(bearing), y, z + Math.cos(bearing), greens[0]);
     const right = vertex(x + Math.sin(bearing), y, z - Math.cos(bearing), greens[0]);
     triangles.push(stem, left, right);
@@ -196,6 +198,15 @@ function modelBonsai(tree) {
           az + dz * .66 + wz, color, light);
         triangles.push(base, a, mid, a, b, mid, mid, b, tip);
       }
+      // The blade and its base travel with the shoot. Only the blade
+      // flutters about the vein's attachment point.
+      if (flexible) {
+        const leaf = { x: ax, y: ay, z: az, c, s, phase: angle, speed: 8 + roll * 3 };
+        for (let j = base; j < vertices.length; j++) {
+          vertices[j].shoot = shoot;
+          vertices[j].leaf = leaf;
+        }
+      }
     }
   }
 
@@ -216,7 +227,8 @@ function modelBonsai(tree) {
 
   // Give each message its own stream so changes in the foliage or the
   // number of petals on one bloom can't change any other bloom.
-  function blossom({ x, y, z, normal }, index) {
+  function blossom(site, index) {
+    const { x, y, z, normal } = site;
     const vary = randomRange(tree.seed ^ Math.imul(index + 1, 0x9e3779b9));
     const count = Math.floor(vary(5, 10));
     const double = vary(0, 1) < .4;
@@ -258,15 +270,29 @@ function modelBonsai(tree) {
       reach *= vary(.94, 1.06);
       lift += vary(-2, 2);
       const c = Math.cos(angle), s = Math.sin(angle);
+      // Bend in the petal's own plane, with a little give across its width.
+      const radial = { x: c * right.x + s * down.x, y: s * down.y, z: c * right.z + s * down.z };
+      const motion = {
+        site, radial, side: cross(normal, radial), phase: angle, speed: 7 + 1.4 * Math.sin(3 * angle),
+      };
+      function petalPoint(u, v, height, color, light) {
+        const id = point(c * v * reach - s * u * span, s * v * reach + c * u * span, height, color, light);
+        // The rim catches more wind than the fold near the flower's heart.
+        const p = vertices[id];
+        p.petal = motion;
+        p.flex = v * v * reach;
+        p.edge = v * u * span;
+        p.lift = v * height;
+        return id;
+      }
       // A shallow fold runs up the middle, with one edge curling up over
       // its neighbor. Thin, pale margins catch light around the rim.
-      const center = point(c * reach * .44, s * reach * .44, lift * .12, blush);
+      const center = petalPoint(0, .44, lift * .12, blush);
       const inner = [], rim = [];
       for (const [u, v, h, color] of outline) {
         const height = h * lift + u * 2.7;
-        const x = c * v * reach - s * u * span, y = s * v * reach + c * u * span;
-        inner.push(point(x * .76, y * .76, height * .45, v < .48 ? rose : blush, 1 - u * .13));
-        rim.push(point(x, y, height, color, 1 - u * .06));
+        inner.push(petalPoint(u * .76, v * .76, height * .45, v < .48 ? rose : blush, 1 - u * .13));
+        rim.push(petalPoint(u, v, height, color, 1 - u * .06));
       }
       for (let i = 0; i < rim.length; i++) {
         const j = (i + 1) % rim.length;
@@ -310,7 +336,7 @@ function modelBonsai(tree) {
   for (let i = 0; i < 290; i++) {
     const angle = random(0, turn), r = Math.sqrt(random(.03, 1));
     spray(500 + Math.cos(angle) * 271 * r, 593 + 31 * r ** 2, Math.sin(angle) * 172 * r,
-      random(7, 16), random(.7, 3.8), 7, angle, .65);
+      random(7, 16), random(.7, 3.8), 7, angle, .65, false);
   }
   for (let i = 0; i < 10; i++) {
     const angle = i * turn / 10 + random(-.17, .17);
