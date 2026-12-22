@@ -1,12 +1,21 @@
-# [Project name]
+# Bonsai
 
-[Describe what the project does, who it helps, and what problem it solves.]
+Bonsai is a planned web service that turns meaningful feedback into a flowering
+bonsai tree. Each message submitted through a web form adds one flower to the
+tree. The tree’s web page will offer both **2D and 3D views**.
 
-## What you can do
+## Who is the feedback for?
 
-- [Describe a key task users can accomplish and the result they get.]
-- [Give another practical example of how users can benefit.]
+You can set up the form in three ways.
 
-## Get started
+- **One person** — Collect notes of appreciation for someone specific.
+- **A group** — Invite people to share feedback with an entire team or community.
+- **Open-ended** — Let each contributor decide who their message is for.
 
-[Link to the project or user guide and suggest one thing to try first.]
+## When a tree is full
+
+You set the flower limit for each tree, up to **25 flowers**. As soon as the
+last flower blooms, Bonsai freezes the tree and automatically starts a new one.
+
+For example, with a limit of 10 flowers, the tenth message completes the first
+tree. The eleventh adds the first flower to the next tree.
