@@ -235,20 +235,26 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("starlight.webp", "image/webp"),
 ];
 
-// The worker and its offline cache change together on any asset edit.
+// The HTML, scripts and styles must agree even if only one file changed.
+// Use the same build identifier for revalidation and the offline cache.
+static ASSET_VERSION: LazyLock<String> = LazyLock::new(|| {
+    let mut hash = blake3::Hasher::new();
+    for &(path, _, bytes) in ASSETS {
+        hash.update(path.as_bytes()).update(bytes);
+    }
+    format!("bonsai-assets-{}", hash.finalize())
+});
+
 async fn asset_manifest() -> impl IntoResponse {
     static MANIFEST: LazyLock<String> = LazyLock::new(|| {
-        let mut hash = blake3::Hasher::new();
-        let mut paths = Vec::new();
-        for &(path, _, bytes) in ASSETS {
-            hash.update(path.as_bytes()).update(bytes);
-            if path != "/sw.js" {
-                paths.push(path);
-            }
-        }
+        let paths: Vec<_> = ASSETS
+            .iter()
+            .map(|&(path, _, _)| path)
+            .filter(|&path| path != "/sw.js")
+            .collect();
         format!(
-            "const cacheName = 'bonsai-assets-{}';\nconst assets = {};",
-            hash.finalize(),
+            "const cacheName = '{}';\nconst assets = {};",
+            ASSET_VERSION.as_str(),
             json!(paths)
         )
     });
@@ -258,7 +264,7 @@ async fn asset_manifest() -> impl IntoResponse {
     )
 }
 
-async fn asset(uri: Uri) -> Result<impl IntoResponse, StatusCode> {
+async fn asset(uri: Uri, headers: HeaderMap) -> Result<Response, StatusCode> {
     let path = match uri.path() {
         "/" => "/index.html",
         path => path,
@@ -267,7 +273,12 @@ async fn asset(uri: Uri) -> Result<impl IntoResponse, StatusCode> {
         .iter()
         .find(|(name, _, _)| *name == path)
         .ok_or(StatusCode::NOT_FOUND)?;
-    Ok(([(header::CONTENT_TYPE, mime)], bytes))
+    let tag = format!("\"{}\"", ASSET_VERSION.as_str());
+    let known = headers.get(header::IF_NONE_MATCH);
+    if known.is_some_and(|v| v == &tag) {
+        return Ok((StatusCode::NOT_MODIFIED, [(header::ETAG, tag)]).into_response());
+    }
+    Ok(([(header::CONTENT_TYPE, mime), (header::ETAG, &tag)], bytes).into_response())
 }
 
 async fn config(State(app): State<App>) -> impl IntoResponse {

@@ -143,6 +143,18 @@ test("a standalone binary serves every web asset from an otherwise empty directo
   assert.match(cacheName, /^bonsai-assets-[0-9a-f]{64}$/);
   assert.deepEqual([...assets].sort(), readdirSync(web)
     .filter(file => !file.startsWith(".") && file !== "sw.js").map(file => "/" + file).sort());
+  const tag = `"${cacheName}"`;
+  assert.equal(home.headers.get("etag"), tag);
+  for (const path of ["/index.html", "/tree.js", "/style.css", "/flower.svg"]) {
+    const unchanged = await fetch(base + path, { headers: { "If-None-Match": tag } });
+    assert.equal(unchanged.status, 304);
+    assert.equal(unchanged.headers.get("etag"), tag);
+    assert.equal(await unchanged.text(), "");
+    const updated = await fetch(base + path, { headers: { "If-None-Match": '"older-build"' } });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.headers.get("etag"), tag);
+    assert.deepEqual(Buffer.from(await updated.arrayBuffer()), readFileSync(new URL("." + path, web)));
+  }
   const head = await fetch(`${base}/landscape.webp`, { method: "HEAD" });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("content-type"), "image/webp");

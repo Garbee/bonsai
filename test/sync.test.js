@@ -96,25 +96,67 @@ test("a reader retries from its last page, follows rollovers and ignores a cance
   assert.deepEqual(received, [[first], [first, next]]);
 });
 
-test("offline navigation reuses the shell without intercepting API calls or credentials", async () => {
+function serviceWorker(fetch) {
   const handlers = {};
   const origin = "https://bonsai.example";
   const assets = ["/index.html", "/tree.js", "/evergreen.webp"];
   const cache = { match: path => assets.find(asset => asset === path) };
   const context = createContext({
-    URL, assets, cacheName: "bonsai-assets-test", importScripts() {},
+    URL, assets, cacheName: "bonsai-assets-test", importScripts() {}, fetch, AbortSignal,
     self: { location: { origin }, addEventListener: (type, handler) => { handlers[type] = handler; } },
     caches: { open: async () => cache },
   });
   runInContext(script("sw"), context);
-  function offline(path, method = "GET") {
+  let page = 0;
+  return function requestAsset(path, method = "GET", clientId = String(page)) {
     let result;
     const request = { method, url: new URL(path, origin).href };
-    handlers.fetch({ request, respondWith: response => { result = response; } });
+    const navigation = ["/", "/index.html"].includes(new URL(request.url).pathname);
+    handlers.fetch({
+      request, clientId: navigation ? "" : clientId, resultingClientId: navigation ? String(++page) : "",
+      respondWith: response => { result = response; },
+    });
     return result;
-  }
+  };
+}
+
+test("a navigation checks the build once and uses new assets on the first reload", async () => {
+  const calls = [];
+  let updated = false;
+  const request = serviceWorker(async (path, { headers, cache }) => {
+    calls.push([path, headers["If-None-Match"], cache]);
+    return updated ? new Response("new " + path) : new Response(null, { status: 304 });
+  });
+  const link = `/?tree=${first.id}&number=2`;
+  assert.equal(await request(link), "/index.html");
+  assert.equal(await request("/tree.js"), "/tree.js");
+  assert.deepEqual(calls, [["/index.html", '"bonsai-assets-test"', "no-store"]]);
+
+  updated = true;
+  assert.equal(await (await request(link)).text(), "new /index.html");
+  assert.equal(await request("/tree.js", "GET", "1"), "/tree.js");
+  assert.equal(await (await request("/tree.js")).text(), "new /tree.js");
+  assert.equal(await (await request("/evergreen.webp")).text(), "new /evergreen.webp");
+  assert.deepEqual(calls.map(([path]) => path), ["/index.html", "/index.html", "/tree.js", "/evergreen.webp"]);
+});
+
+test("a failed update leaves the previous offline build available", async () => {
+  const replies = [new Response("new page"), new Response(null, { status: 503 })];
+  const request = serviceWorker(async () => replies.shift());
+  assert.equal(await (await request("/")).text(), "new page");
+  assert.equal(await request("/index.html"), "/index.html");
+  assert.equal(await request("/tree.js"), "/tree.js");
+});
+
+test("offline navigation reuses the shell without intercepting API calls or credentials", async () => {
+  const calls = [];
+  const offline = serviceWorker(async path => {
+    calls.push(path);
+    throw new Error("Offline");
+  });
   assert.equal(await offline(`/?tree=${first.id}&number=2`), "/index.html");
   assert.equal(await offline("/evergreen.webp"), "/evergreen.webp");
+  assert.deepEqual(calls, ["/index.html"]);
   assert.equal(offline("https://another.example/tree.js"), undefined);
   assert.equal(offline("/api/config"), undefined);
   assert.equal(offline(`/api/trees/${first.id}/sync/1`), undefined);

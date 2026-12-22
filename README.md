@@ -82,8 +82,10 @@ The browser downloads the app, backgrounds and numbered trees for that link.
 Once saved, you can reopen the link or use **My trees** in the same browser
 to read messages, change trees and use both 2D and 3D offline.
 
-The app shows saved trees immediately and checks for updates when it
-reconnects. Creating shared trees and posting messages require a connection.
+Opening or reloading a tree checks for a new version of the app. If the
+server is unavailable, the last complete download stays available offline.
+The app checks for new messages when it reconnects. Creating shared trees
+and posting messages require a connection.
 The browser keeps copies of messages and sender names in IndexedDB. It
 doesn’t save access keys. Clearing site data removes the offline copies.
 
