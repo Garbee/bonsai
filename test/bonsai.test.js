@@ -87,6 +87,48 @@ function render(drawModel, model, angle, count, ...growth) {
   return { pixels, hits, visible };
 }
 
+test("button, keyboard and drag turns keep the original resolution on every frame", () => {
+  const app = preview();
+  let step;
+  const angles = [];
+  Object.assign(app, {
+    performance: { now: () => 0 },
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: callback => { step = callback; },
+    cancelAnimationFrame: () => { step = null; },
+    modelBonsai: () => ({ foot: [{ x: 500, y: 750, z: 0 }], flowers: [] }),
+    modelTarget: () => ({}),
+    drawModel: ({ width, height }, _, angle) => {
+      assert.deepEqual([width, height], [2000, 1600]);
+      angles.push(angle);
+      return { hits: [], visible: [] };
+    },
+  });
+  const canvas = {
+    width: 2000, height: 1600, clientWidth: 900, style: {},
+    parentElement: { style: { setProperty() {} } },
+    setAttribute() {}, setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 720 }),
+  };
+  const right = {};
+  const rotation = { hidden: false, querySelector: id => id === "#rotate-right" ? right : {} };
+  const view = app.createTreeView(canvas, { children: [] }, {}, rotation, {});
+  view.render(42);
+  right.onclick();
+  step(100);
+  step(250);
+  canvas.onkeydown({ key: "ArrowLeft", preventDefault() {} });
+  step(100);
+  step(250);
+  canvas.onpointerdown({ isPrimary: true, button: 0, pointerId: 1, clientX: 100, clientY: 50 });
+  canvas.onpointermove({ pointerId: 1, clientX: 250 });
+  step(300);
+  canvas.onlostpointercapture({ pointerId: 1 });
+  assert.ok(angles[1] > 0 && angles[1] < angles[2]);
+  assert.ok(angles[3] < angles[2] && angles[3] > angles[4]);
+  assert.ok(angles[5] > angles[4]);
+});
+
 test("a new 3D blossom grows from its site without shrinking earlier flowers", () => {
   const { generateBonsai, modelBonsai, drawModel } = preview();
   const model = modelBonsai(generateBonsai(42));
@@ -102,20 +144,44 @@ test("a new 3D blossom grows from its site without shrinking earlier flowers", (
 test("the 3D rendering changes with the viewing angle and repeats for the same seed", () => {
   const { generateBonsai, modelBonsai, drawModel } = preview();
   const tree = generateBonsai(42);
-  const front = render(drawModel, modelBonsai(tree), 0, 25);
+  const model = modelBonsai(tree);
+  const front = render(drawModel, model, 0, 25);
   assert.ok(front.pixels.some(value => value > 0));
-  assert.notDeepEqual(render(drawModel, modelBonsai(tree), Math.PI / 2, 25).pixels, front.pixels);
+  assert.notDeepEqual(render(drawModel, model, Math.PI / 2, 25).pixels, front.pixels);
+  assert.deepEqual(render(drawModel, model, 0, 25), front);
   assert.deepEqual(render(drawModel, modelBonsai(tree), 0, 25), front);
 });
 
+test("an overhanging branch casts shade but an unopened flower does not", () => {
+  const { drawModel } = preview();
+  const point = (x, y, z, flower = 0) => ({ x, y, z, r: 100, g: 100, b: 100, flower });
+  const patch = [point(460, 370, 0), point(540, 370, 0), point(500, 440, 0)];
+  const lit = render(drawModel, { vertices: patch, triangles: [0, 1, 2] }, 0, 0);
+  function withCover(flower) {
+    // The cover is above the patch in the camera, between it and the sun.
+    const cover = [point(200, 200, -50, flower), point(580, 200, -50, flower),
+      point(390, 200, 280, flower)];
+    return render(drawModel, { vertices: [...patch, ...cover], triangles: [0, 1, 2, 3, 4, 5] }, 0, 0);
+  }
+  const center = (81 * 200 + 100) * 4;
+  const shaded = withCover(0);
+  assert.equal(shaded.pixels[center + 3], 255);
+  assert.ok(shaded.pixels[center] < lit.pixels[center]);
+  assert.deepEqual(withCover(1), lit);
+});
+
 test("each 3D holder has its own silhouette without moving the tree or its flowers", () => {
-  const { generateBonsai, modelBonsai, drawModel } = preview();
+  const { generateBonsai, modelBonsai, drawModel, treeCamera } = preview();
   const tree = generateBonsai(42);
   const original = render(drawModel, modelBonsai(tree), 0, 25);
   const silhouettes = new Set();
   const holders = ["jade", "terracotta", "porcelain", "cranberry", "holly", "frost"];
   for (const holder of holders) {
     const model = modelBonsai({ ...tree, holder });
+    for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
+      const foot = model.foot.map(treeCamera(angle));
+      assert.ok(Math.max(...foot.map(p => p.y)) < 800, `${holder} foot clipped at ${angle}`);
+    }
     const { pixels, hits } = render(drawModel, model, 0, 25);
     if (holder === "jade") assert.deepEqual(pixels, original.pixels);
     assert.deepEqual(hits, original.hits);

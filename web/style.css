@@ -251,8 +251,18 @@ h1, h2 {
   user-select: none;
 }
 .rotatable:active { cursor: grabbing; }
-.tree:has(.rotatable)::before { bottom: -1.8%; }
-.tree:has(.rotatable)::after { bottom: 2%; width: 48%; left: 26%; }
+.tree:has(.rotatable)::before {
+  bottom: calc(var(--foot-bottom) - 4%);
+  width: calc(38% + var(--foot-width));
+  left: calc(31% - var(--foot-width) / 2);
+}
+.tree:has(.rotatable)::after {
+  bottom: calc(var(--foot-bottom) - 1.8%);
+  width: calc(12% + var(--foot-width));
+  left: calc(44% - var(--foot-width) / 2);
+  height: 6%;
+  background: radial-gradient(ellipse, #271b10a6 12%, #43352464 39%, transparent 71%);
+}
 .rotatable + .crown .flower {
   width: 6.8%;
   pointer-events: none;
