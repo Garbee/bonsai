@@ -27,6 +27,26 @@ FROM feedback AS m
 JOIN trees AS t ON t.id = m.tree_id
 JOIN forms AS f ON f.id = t.form_id;
 
+-- An insert trigger also covers existing databases without changing old messages.
+CREATE TRIGGER IF NOT EXISTS limit_message_length BEFORE INSERT ON feedback
+BEGIN
+    -- SQLite's length() stops at the first NUL.
+    SELECT raise(ABORT, 'message cannot contain NUL')
+    WHERE instr(NEW.message, char(0)) > 0;
+
+    -- Each code point above U+FFFF costs one extra UTF-16 unit. Only
+    -- messages of 151 to 300 code points need a scan to decide the limit.
+    SELECT raise(ABORT, 'message exceeds 300 UTF-16 code units')
+    WHERE length(NEW.message) + (
+        WITH RECURSIVE positions(i) AS (
+            SELECT length(NEW.message) WHERE length(NEW.message) BETWEEN 151 AND 300
+            UNION ALL
+            SELECT i - 1 FROM positions WHERE i > 1
+        )
+        SELECT count(*) FROM positions WHERE unicode(substr(NEW.message, i, 1)) > 0xFFFF
+    ) > 300;
+END;
+
 CREATE TRIGGER IF NOT EXISTS validate_flower BEFORE INSERT ON feedback
 BEGIN
     SELECT raise(ABORT, 'expected the next position on a growing tree')

@@ -102,6 +102,11 @@ Enable `PRAGMA foreign_keys = ON` and `PRAGMA recursive_triggers = ON` on
 every connection. The latter makes the delete guards apply to SQLite's
 `REPLACE` operation too.
 
+SQLite rejects new messages longer than 300 UTF-16 code units, including
+direct inserts into `feedback`. For example, 🌸 counts as two units, just
+as it does in the editor. The trigger also rejects embedded NULs. A rejected
+insert leaves the flower position available.
+
 For a database fixture, create a form and keep its public identifier.
 Direct SQL bypasses the HTTP access check. A form inserted this way
 stays read-only on the web until the operator runs `rotate-tree-key`.
@@ -144,6 +149,11 @@ ORDER BY position;
   its growing tree. Rotating that key revokes access for its holders.
 
 ## Upgrading an older database
+
+Run `./server` without arguments (or `pnpm start` in development) against
+the existing database to install the message limit. This preserves longer
+messages already on the trees. Running `./server serve` alone does not
+upgrade the schema.
 
 The initializer renames the original `feedback(id, message)` table to
 `legacy_feedback`. Its rows have no form or recipient and stay private.

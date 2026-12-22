@@ -447,6 +447,29 @@ test("messages accept exactly 300 UTF-16 code units and reject one more", async 
   assert.deepEqual((await posted.json()).messages, [{ text, sender: "Anonymous" }]);
 });
 
+test("initialization limits new SQL writes without changing longer messages", t => {
+  const env = environment(t);
+  execFileSync(binary, ["create-tree", "Thanks", "2"], { env });
+  const db = new DatabaseSync(env.BONSAI_DATABASE_PATH);
+  t.after(() => db.close());
+  // Simulate a database created before the limit.
+  db.exec("DROP TRIGGER IF EXISTS limit_message_length");
+  const insert = db.prepare(`
+    INSERT INTO feedback (tree_id, position, message, recipient_name)
+    SELECT tree_id, next_position, ?, 'Thanks' FROM growing_trees
+  `);
+  const previous = "a".repeat(1000);
+  insert.run(previous);
+  execFileSync(binary, [], { env });
+  execFileSync(binary, [], { env });
+
+  assert.throws(() => insert.run("🌸".repeat(151)), /300 UTF-16 code units/);
+  assert.equal(db.prepare("SELECT message FROM feedback").get().message, previous);
+  assert.equal(db.prepare("SELECT next_position FROM growing_trees").get().next_position, 2);
+  insert.run("b".repeat(300));
+  assert.equal(db.prepare("SELECT number FROM growing_trees").get().number, 2);
+});
+
 test("old forms stay read-only until the operator issues a key", async t => {
   const env = environment(t);
   const db = new DatabaseSync(env.BONSAI_DATABASE_PATH);

@@ -102,6 +102,23 @@ fn the_seed_belongs_to_the_tree_even_before_the_first_message() -> Result<()> {
 }
 
 #[test]
+fn message_limit_counts_utf16_units_before_assigning_a_flower() -> Result<()> {
+    let db = database()?;
+    db.execute_batch(
+        "INSERT INTO forms (public_id, title, recipient_mode, fixed_recipient)
+         VALUES ('team', 'Thanks', 'group', 'Team');",
+    )?;
+    let insert = "INSERT INTO feedback (tree_id, position, message)
+                  SELECT tree_id, next_position, ?1 FROM growing_trees";
+    rejected(db.execute(insert, ["a".repeat(301)]));
+    rejected(db.execute(insert, [format!("{}🌸", "a".repeat(299))]));
+    rejected(db.execute(insert, [format!("a\0{}", "b".repeat(300))]));
+    assert_eq!(submit(&db, "team", &"春".repeat(300), None)?.1, 1);
+    assert_eq!(submit(&db, "team", &"🌸".repeat(150), None)?.1, 2);
+    Ok(())
+}
+
+#[test]
 fn direct_writes_cannot_skip_positions_or_rewrite_history() -> Result<()> {
     let db = database()?;
     db.execute_batch(
