@@ -67,7 +67,10 @@ pnpm run build --release
 
 Copy `target/release/server` to the host. It includes the web assets and
 SQLite engine. The host needs no Node.js, pnpm, Rust toolchain or `web/`
-directory. Run both commands from the same working directory.
+directory. Run `./server --help` to see all commands and defaults, or
+`./server create-tree --help` for help with a specific command.
+
+Create a tree and start the web app from the same working directory.
 
 ```sh
 ./server create-tree "Gratitude Tree" 10

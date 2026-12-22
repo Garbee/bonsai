@@ -1,3 +1,4 @@
+mod help;
 mod http;
 mod messages;
 
@@ -7,6 +8,8 @@ use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension, TransactionBeh
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
+const DEFAULT_DATABASE_PATH: &str = "data/bonsai.sqlite";
+const DEFAULT_ADDRESS: &str = "127.0.0.1:5173";
 const DEFAULT_LIMIT: u8 = 25;
 const KEY_BYTES: usize = 20;
 
@@ -14,7 +17,7 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args().skip(1).collect();
     let path = env::var_os("BONSAI_DATABASE_PATH")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("data/bonsai.sqlite"));
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_DATABASE_PATH));
 
     match run(&path, &args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -31,8 +34,13 @@ fn run(path: &Path, args: &[String]) -> Result<(), Error> {
             open_database(path)?;
             println!("Database ready at {}", path.display());
         }
+        [name] if matches!(name.as_str(), "help" | "-h" | "--help") => help::overview(),
+        [command, params @ ..] if params.iter().any(|p| matches!(p.as_str(), "-h" | "--help")) => {
+            help::show(command)?
+        }
+        [help, command] if help == "help" => help::show(command)?,
         [command, address @ ..] if command == "serve" && address.len() <= 1 => {
-            let address = address.first().map_or("127.0.0.1:5173", String::as_str);
+            let address = address.first().map_or(DEFAULT_ADDRESS, String::as_str);
             http::serve(path, address)?;
         }
         [command, title, limit @ ..] if command == "create-tree" && limit.len() <= 1 => {
@@ -53,12 +61,7 @@ fn run(path: &Path, args: &[String]) -> Result<(), Error> {
             let tree = read_tree(path, id, 1)?;
             println!("{}", tree.as_deref().unwrap_or("null"));
         }
-        _ => {
-            return Err(
-                "usage: server [serve [ADDRESS] | create-tree TITLE [LIMIT] | show-tree TREE_ID | rotate-tree-key TREE_ID]"
-                    .into(),
-            );
-        }
+        [command, ..] => return Err(help::usage_error(command)),
     }
     Ok(())
 }

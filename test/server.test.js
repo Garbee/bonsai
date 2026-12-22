@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,6 +56,54 @@ function rotateTreeKey(env, id) {
   assert.match(output.trim(), /^Access key: [0-9a-f]{40}$/);
   return output.trim().split(" ").at(-1);
 }
+
+test("server help explains the commands without opening a database", t => {
+  const env = environment(t);
+  function help(...args) {
+    const { status, stdout, stderr } = spawnSync(binary, args, { env, encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+    assert.equal(stderr, "");
+    assert.equal(existsSync(env.BONSAI_DATABASE_PATH), false);
+    return stdout;
+  }
+
+  const overview = help("--help");
+  assert.equal(help("-h"), overview);
+  assert.equal(help("help"), overview);
+  assert.match(overview, /initialize the SQLite database and exit/);
+  assert.match(overview, /127\.0\.0\.1:5173/);
+  assert.match(overview, /BONSAI_DATABASE_PATH/);
+  assert.match(overview, /data\/bonsai\.sqlite/);
+  assert.match(overview, /BONSAI_ALLOW_PUBLIC_TREE_CREATION/);
+  assert.match(overview, /server create-tree "[^"]+" \d+/);
+
+  for (const syntax of ["serve [ADDRESS]", "create-tree TITLE [LIMIT]", "show-tree TREE_ID", "rotate-tree-key TREE_ID"]) {
+    assert.ok(overview.includes(syntax));
+    const [command] = syntax.split(" ");
+    const details = help("help", command);
+    assert.ok(details.startsWith(`usage: server ${syntax}\n`));
+    assert.equal(help(command, "--help"), details);
+    assert.equal(help(command, "-h"), details);
+  }
+  assert.equal(help("rotate-key", "--help"), help("rotate-tree-key", "--help"));
+  const create = help("create-tree", "--help");
+  assert.match(create, /1 to 25 flowers/);
+  assert.equal(help("create-tree", "--help", "10"), create);
+  assert.equal(help("create-tree", "Thanks", "-h"), create);
+  assert.match(help("show-tree", "--help"), /\?tree=/);
+});
+
+test("invalid commands and arguments point to help on stderr", t => {
+  const env = environment(t);
+  for (const args of [["unknown"], ["help", "unknown"], ["create-tree"], ["serve", "a", "b"]]) {
+    const { status, stdout, stderr } = spawnSync(binary, args, { env, encoding: "utf8" });
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /usage: server /);
+    assert.match(stderr, /--help/);
+  }
+  assert.equal(existsSync(env.BONSAI_DATABASE_PATH), false);
+});
 
 test("a standalone binary serves every web asset from an otherwise empty directory", async t => {
   const env = environment(t);
