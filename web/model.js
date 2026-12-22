@@ -127,9 +127,26 @@ function modelBonsai(tree) {
     }
   }
 
-  // Five cupped petals grow out of the pad. Their orientation stays fixed
-  // on the branch as the camera turns, just like the neighboring leaves.
+  // Give each message its own stream so changes in the foliage or the
+  // number of petals on one bloom can't change any other bloom.
   function blossom({ x, y, z, normal }, index) {
+    const vary = randomRange(tree.seed ^ Math.imul(index + 1, 0x9e3779b9));
+    const count = Math.floor(vary(5, 10));
+    const double = vary(0, 1) < .4;
+    const phase = vary(0, turn);
+    const step = turn / count;
+
+    // A more tightly cupped flower has less reach across the canopy.
+    const tilt = vary(.14, .54);
+    const length = vary(29, 35);
+    const radius = length * Math.cos(tilt);
+    const cup = length * Math.sin(tilt);
+    const width = radius * step * vary(.3, .43);
+    const shade = vary(-12, 12);
+    const rose = [190, 45 + shade, 78 + shade];
+    const blush = [255, 152 + shade, 163 + shade];
+    const tip = [255, 222 + shade, 212 + shade];
+
     const right = unit(normal.z, 0, -normal.x);
     const down = cross(normal, right);
     function point(u, v, height, color) {
@@ -138,30 +155,51 @@ function modelBonsai(tree) {
         z + right.z * u + down.z * v + normal.z * height, color, 1, null, index + 1);
     }
 
-    const stem = point(0, 0, -30, greens[1]);
-    const blush = [255, 182, 166], tip = [255, 229, 210], rose = [214, 83, 88];
-    const petal = [
-      [0, 2, 0, rose], [-8, 11, 2, rose], [-11, 21, 5, blush],
-      [-9, 28, 8, tip], [-4, 31, 9, tip], [0, 28, 7, blush],
-      [4, 31, 9, tip], [9, 28, 8, tip], [11, 21, 5, blush], [8, 11, 2, rose],
+    // Move the shoulders and the center of the tip relative to each
+    // other for pointed, rounded or deeply notched petals.
+    const notch = vary(-.19, .19);
+    const shoulder = 1 + Math.min(0, notch);
+    const outline = [
+      [0, 0, 0, rose], [-.65, .32, .22, rose], [-1, .62, .55, blush],
+      [-.8, shoulder * .89, .85, tip], [-.37, shoulder, 1, tip],
+      [0, 1 - Math.max(0, notch), .83, notch > 0 ? blush : tip],
+      [.37, shoulder, 1, tip], [.8, shoulder * .89, .85, tip],
+      [1, .62, .55, blush], [.65, .32, .22, rose],
     ];
-    for (let i = 0; i < 5; i++) {
-      const angle = i * turn / 5 + index * 2.4;
+    function petal(angle, reach, span, lift) {
+      angle += vary(-.04, .04);
+      reach *= vary(.94, 1.06);
+      lift += vary(-2, 2);
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const center = point(c * reach * .54, s * reach * .54, lift * .21, blush);
+      const rim = outline.map(([u, v, h, color]) => point(
+        c * v * reach - s * u * span, s * v * reach + c * u * span, h * lift, color));
+      rim.forEach((a, j) => triangles.push(center, a, rim[(j + 1) % rim.length]));
+    }
+
+    const stem = point(0, 0, -30, greens[1]);
+    const heart = point(0, 0, 9, [255, 216, 65]);
+    const ring = [];
+    for (let i = 0; i < count; i++) {
+      const angle = phase + i * step;
       const c = Math.cos(angle), s = Math.sin(angle);
       const left = point(c * 4 - s * 3, s * 4 + c * 3, -2, greens[4]);
       const right = point(c * 4 + s * 3, s * 4 - c * 3, -2, greens[2]);
       const sepal = point(c * 13, s * 13, 0, greens[5]);
       triangles.push(stem, left, right, left, sepal, right);
-      const center = point(c * 17, s * 17, 2, blush);
-      const rim = petal.map(([u, v, h, color]) => point(c * v - s * u, s * v + c * u, h, color));
-      rim.forEach((a, j) => triangles.push(center, a, rim[(j + 1) % rim.length]));
-    }
-    const heart = point(0, 0, 9, [255, 233, 122]);
-    const ring = [];
-    for (let i = 0; i < 16; i++) {
-      const angle = i * turn / 16;
-      ring.push(point(Math.cos(angle) * 7, Math.sin(angle) * 7, 3,
-        i % 2 ? [182, 70, 35] : [255, 163, 42]));
+
+      petal(angle, radius, width, cup);
+      // Stagger the shorter inner petals between the outer ones.
+      if (double) petal(angle + step / 2, radius * .66, width * .75, cup + 6);
+
+      // Each stamen rises from the center to a bright grain of pollen.
+      const r = vary(6, 9), h = vary(8, 12);
+      const base = point(c * 5, s * 5, 2, [179, 55, 26]);
+      const a = point(c * r - s * 1.4, s * r + c * 1.4, h, [255, 172, 35]);
+      const b = point(c * r + s * 1.4, s * r - c * 1.4, h, [255, 219, 76]);
+      const pollen = point(c * (r + 1.7), s * (r + 1.7), h + 1, [255, 249, 168]);
+      triangles.push(base, a, b, a, b, pollen);
+      ring.push(base);
     }
     ring.forEach((a, j) => triangles.push(heart, a, ring[(j + 1) % ring.length]));
   }

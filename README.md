@@ -78,8 +78,10 @@ server command and automatic rollover keep working in either mode.
 Each tree gets a random 32-bit seed at creation. The [generator](web/bonsai.js)
 uses that seed to build the branches and choose 25 flowering spots among
 the leaves. The first message always uses the first spot, the second uses
-the second spot, and so on. Adding a message or resizing the window leaves
-earlier flowers in place. Older trees get their seed on the first visit.
+the second spot, and so on. In 3D, the tree seed and spot number also
+determine each bloom's petal count, shape and shade of pink. Adding a
+message or resizing the window leaves earlier flowers unchanged. Older
+trees get their seed on the first visit.
 
 You set the flower limit for each tree, up to **25 flowers**. As soon as the
 last flower blooms, the browser freezes the tree and automatically starts

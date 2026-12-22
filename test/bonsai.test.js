@@ -58,6 +58,24 @@ test("3D flower sites are stable and leave the 2D layout intact", () => {
   }
 });
 
+test("3D blossom shapes vary by tree seed and message position", () => {
+  const { generateBonsai, modelBonsai } = preview();
+  // Counting vertices distinguishes different petal counts and layers
+  // without mistaking a change in position, rotation or tint for a new shape.
+  function blossomSizes(seed) {
+    const { vertices, flowers } = modelBonsai(generateBonsai(seed));
+    const sizes = flowers.map(() => 0);
+    for (const { flower } of vertices) {
+      if (flower) sizes[flower - 1]++;
+    }
+    return sizes;
+  }
+  const sizes = blossomSizes(42);
+  assert.ok(new Set(sizes).size > 1);
+  assert.notDeepEqual(blossomSizes(43), sizes);
+  assert.deepEqual(blossomSizes(42), sizes);
+});
+
 function render(drawModel, model, angle, count) {
   let pixels;
   const context = {
