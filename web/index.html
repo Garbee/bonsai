@@ -8,6 +8,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="bonsai.js"></script>
+  <script defer src="holders.js"></script>
   <script defer src="draw.js"></script>
   <script defer src="model.js"></script>
   <script defer src="view.js"></script>
@@ -116,6 +117,12 @@
           <img loading="lazy" src="blossom.webp" alt="">Blossom</label>
         <label><input type="radio" name="background" value="moonrise">
           <img loading="lazy" src="moonrise.webp" alt="">Moonrise</label>
+        <label><input type="radio" name="background" value="noel">
+          <img loading="lazy" src="noel.webp" alt="">Noël</label>
+        <label><input type="radio" name="background" value="evergreen">
+          <img loading="lazy" src="evergreen.webp" alt="">Evergreen</label>
+        <label><input type="radio" name="background" value="starlight">
+          <img loading="lazy" src="starlight.webp" alt="">Starlight</label>
       </fieldset>
       <fieldset>
         <legend>Holder</legend>
@@ -125,8 +132,14 @@
           <canvas width="360" height="108" aria-hidden="true"></canvas>Terracotta</label>
         <label><input type="radio" name="holder" value="porcelain">
           <canvas width="360" height="108" aria-hidden="true"></canvas>Porcelain</label>
+        <label><input type="radio" name="holder" value="cranberry">
+          <canvas width="360" height="108" aria-hidden="true"></canvas>Cranberry</label>
+        <label><input type="radio" name="holder" value="holly">
+          <canvas width="360" height="108" aria-hidden="true"></canvas>Holly</label>
+        <label><input type="radio" name="holder" value="frost">
+          <canvas width="360" height="108" aria-hidden="true"></canvas>Frost</label>
       </fieldset>
-      <p class="note">Anyone with the link can read the messages. Each new tree gets its own private key for adding messages.</p>
+      <p class="note">Anyone with the link can read messages. You’ll get a private key for adding them.</p>
       <p id="plant-error" role="alert" hidden>Couldn’t create a tree. Try refreshing the page.</p>
       <button class="primary">Create tree</button>
     </form>

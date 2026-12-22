@@ -90,6 +90,8 @@ test("server help explains the commands without opening a database", t => {
   assert.match(create, /1 to 25 flowers/);
   assert.match(create, /--background NAME/);
   assert.match(create, /--holder NAME/);
+  assert.match(create, /noel, evergreen, starlight/);
+  assert.match(create, /cranberry, holly, frost/);
   assert.equal(help("create-tree", "--help", "10"), create);
   assert.equal(help("create-tree", "Thanks", "-h"), create);
   assert.match(help("show-tree", "--help"), /\?tree=/);
@@ -203,6 +205,11 @@ test("the CLI accepts independent background and holder choices with or without 
   assert.equal(night.background, "moonrise");
   assert.equal(night.holder, "terracotta");
   assert.equal(night.limit, 7);
+  for (const [background, holder] of [["noel", "holly"], ["evergreen", "frost"], ["starlight", "cranberry"]]) {
+    const winter = plant("--background", background, "--holder", holder);
+    assert.equal(winter.background, background);
+    assert.equal(winter.holder, holder);
+  }
 });
 
 test("a shared link keeps its appearance through messages, rollover and restart", async t => {
@@ -251,6 +258,46 @@ test("existing keyed trees keep their original look and messages before and afte
   assert.equal(other.status, 201);
   assert.deepEqual(await read(), saved);
   assert.equal((await postMessage(base, id, accessKey)).status, 201);
+});
+
+test("expanding the original appearance choices preserves existing trees and keys", async t => {
+  const env = environment(t);
+  const base = await serve(t, { ...env, BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  const created = await create(base, "Autumn", 1, { background: "moonrise", holder: "porcelain" });
+  const id = new URL(created.headers.get("location"), base).searchParams.get("tree");
+  const { accessKey } = await created.json();
+  const saved = await (await postMessage(base, id, accessKey)).json();
+
+  // Restore the narrower CHECK constraints used before the Christmas collection.
+  const db = new DatabaseSync(env.BONSAI_DATABASE_PATH);
+  t.after(() => db.close());
+  db.exec(`
+    ALTER TABLE forms DROP COLUMN background;
+    ALTER TABLE forms DROP COLUMN holder;
+    ALTER TABLE forms ADD COLUMN background TEXT NOT NULL DEFAULT 'valley'
+      CHECK (background IN ('valley', 'blossom', 'moonrise'));
+    ALTER TABLE forms ADD COLUMN holder TEXT NOT NULL DEFAULT 'jade'
+      CHECK (holder IN ('jade', 'terracotta', 'porcelain'));
+    UPDATE forms SET background = 'moonrise', holder = 'porcelain';
+    PRAGMA user_version = 0;
+  `);
+  const url = `${base}/api/trees/${id}`;
+  assert.deepEqual(await (await fetch(url)).json(), saved);
+  assert.equal(db.prepare("PRAGMA user_version").get().user_version, 0);
+
+  const winter = await create(base, "Christmas", 1, { background: "noel", holder: "cranberry" });
+  assert.equal(winter.status, 201);
+  const winterId = new URL(winter.headers.get("location"), base).searchParams.get("tree");
+  assert.equal((await postMessage(base, winterId, (await winter.json()).accessKey)).status, 201);
+  execFileSync(binary, [], { env });
+  const next = await (await fetch(`${base}/api/trees/${winterId}/2`)).json();
+  assert.equal(next.background, "noel");
+  assert.equal(next.holder, "cranberry");
+  assert.deepEqual(await (await fetch(url)).json(), saved);
+  assert.equal((await postMessage(base, id, accessKey)).status, 201);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  assert.throws(() => db.exec("UPDATE forms SET holder = 'unknown'"), /CHECK constraint/);
+  assert.throws(() => db.exec("UPDATE forms SET background = 'unknown'"), /CHECK constraint/);
 });
 
 test("rotating one tree's key leaves another tree on the same server untouched", async t => {

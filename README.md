@@ -29,12 +29,21 @@ pnpm start create-tree "Gratitude Tree" 10 --background blossom --holder porcela
 
 | Option | Default | Other choices |
 | --- | --- | --- |
-| `--background` | `valley` | `blossom`, `moonrise` |
-| `--holder` | `jade` | `terracotta`, `porcelain` |
+| `--background` | `valley` | `blossom`, `moonrise`, `noel`, `evergreen`, `starlight` |
+| `--holder` | `jade` | `terracotta`, `porcelain`, `cranberry`, `holly`, `frost` |
+
+For Christmas, try the snowy village of Noël with a red bowl painted
+with gold stars. Evergreen pairs pine boughs and ornaments with the Holly
+pot. Starlight pairs the northern lights with Frost’s white snowflakes.
+You can mix any background and holder.
+
+```sh
+pnpm start create-tree "Christmas Wishes" --background noel --holder cranberry
+```
 
 Everyone opening the link sees the same background and holder in 2D and
 3D. When a tree fills up, the next tree keeps both choices. Existing trees
-keep the valley landscape and jade pot.
+keep their original appearance.
 
 Share the public link with readers. Send the key separately to contributors.
 Choose **Leave a message** and enter the key each time you add a flower.

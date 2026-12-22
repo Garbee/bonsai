@@ -75,6 +75,31 @@ function drawHolder(ctx, holder, random) {
     return;
   }
 
+  const festive = festiveHolder(holder);
+  if (festive) {
+    const { foot, base, shoulder, lip, body, rim, trim } = festive;
+    function finish(rgb) {
+      return glaze(...[.45, .97, 1.16, .89, .68, .38].map(light =>
+        `rgb(${rgb.map(c => c * light)})`));
+    }
+    const edge = finish(rim), metal = finish(trim);
+    fill(edge, ink, 4, new Path2D(`M${500 - foot} 729 h${2 * foot} v42
+      c0 23 ${-2 * foot} 23 ${-2 * foot} 0Z`));
+    bowl(`M${500 - shoulder} 660 H${500 + shoulder} L${500 + base} 731
+      C${500 + base - 16} 783 ${500 - base + 16} 783 ${500 - base} 731Z`, finish(body));
+    wrapPattern(festive, (color, points) => {
+      if (points[0].z < 0) return;
+      const path = new Path2D();
+      for (const { x, y, z } of points) path.lineTo(500 + x, 702 + y + z * .11);
+      fill(`rgb(${color})`, null, 0, path);
+    });
+    oval(500, 664, lip, 40, metal, ink, 3);
+    oval(500, 658, lip, 40, edge, ink, 3);
+    oval(500, 650, lip, 39, edge, metal, 5);
+    oval(500, 651, 301, 31, "#33261b", metal, 4);
+    return;
+  }
+
   const ceramic = glaze("#142e2d", "#216364", "#438080", "#236666", "#163f40", "#102527");
   for (const x of [300, 700]) {
     ctx.fillStyle = "#193637";

@@ -13,7 +13,7 @@ function preview(saved = null) {
       setItem: (_, json) => { saved = json; },
     },
   });
-  for (const file of ["bonsai.js", "model.js", "view.js", "garden.js"]) {
+  for (const file of ["bonsai.js", "holders.js", "model.js", "view.js", "garden.js"]) {
     runInContext(readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8"), context);
   }
   return context;
@@ -101,7 +101,8 @@ test("each 3D holder has its own silhouette without moving the tree or its flowe
   const tree = generateBonsai(42);
   const original = render(drawModel, modelBonsai(tree), 0, 25);
   const silhouettes = new Set();
-  for (const holder of ["jade", "terracotta", "porcelain"]) {
+  const holders = ["jade", "terracotta", "porcelain", "cranberry", "holly", "frost"];
+  for (const holder of holders) {
     const model = modelBonsai({ ...tree, holder });
     const { pixels, hits } = render(drawModel, model, 0, 25);
     if (holder === "jade") assert.deepEqual(pixels, original.pixels);
@@ -111,7 +112,7 @@ test("each 3D holder has its own silhouette without moving the tree or its flowe
     const alpha = pixels.slice(canopyEnd).filter((_, i) => i % 4 === 3);
     silhouettes.add(alpha.join(""));
   }
-  assert.equal(silhouettes.size, 3);
+  assert.equal(silhouettes.size, holders.length);
 });
 
 test("foliage hides both the petals and the click target until the tree turns", () => {

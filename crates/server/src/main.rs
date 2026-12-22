@@ -11,8 +11,24 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 const DEFAULT_DATABASE_PATH: &str = "data/bonsai.sqlite";
 const DEFAULT_ADDRESS: &str = "127.0.0.1:5173";
 const DEFAULT_LIMIT: u8 = 25;
-const DEFAULT_BACKGROUND: &str = "valley";
-const DEFAULT_HOLDER: &str = "jade";
+const BACKGROUNDS: &[&str] = &[
+    "valley",
+    "blossom",
+    "moonrise",
+    "noel",
+    "evergreen",
+    "starlight",
+];
+const HOLDERS: &[&str] = &[
+    "jade",
+    "terracotta",
+    "porcelain",
+    "cranberry",
+    "holly",
+    "frost",
+];
+const DEFAULT_BACKGROUND: &str = BACKGROUNDS[0];
+const DEFAULT_HOLDER: &str = HOLDERS[0];
 const KEY_BYTES: usize = 20;
 
 fn main() -> ExitCode {
@@ -98,26 +114,26 @@ impl NewTree {
         if !args.is_empty() {
             return Err(help::usage_error("create-tree"));
         }
-        Ok(Self::new(
+        Self::new(
             title.trim(),
             limit,
             background.unwrap_or(DEFAULT_BACKGROUND),
             holder.unwrap_or(DEFAULT_HOLDER),
-        )?)
+        )
     }
 
-    fn new(title: &str, limit: u8, background: &str, holder: &str) -> Result<Self, &'static str> {
+    fn new(title: &str, limit: u8, background: &str, holder: &str) -> Result<Self, Error> {
         if title.trim().is_empty() || title.contains('\0') || title.encode_utf16().count() > 32 {
-            return Err("expected a tree name of 1 to 32 characters");
+            return Err("expected a tree name of 1 to 32 characters".into());
         }
         if !(1..=25).contains(&limit) {
-            return Err("expected a flower limit of 1 to 25");
+            return Err("expected a flower limit of 1 to 25".into());
         }
-        if !matches!(background, "valley" | "blossom" | "moonrise") {
-            return Err("expected a background of valley, blossom or moonrise");
+        if !BACKGROUNDS.contains(&background) {
+            return Err(format!("expected a background of {}", BACKGROUNDS.join(", ")).into());
         }
-        if !matches!(holder, "jade" | "terracotta" | "porcelain") {
-            return Err("expected a holder of jade, terracotta or porcelain");
+        if !HOLDERS.contains(&holder) {
+            return Err(format!("expected a holder of {}", HOLDERS.join(", ")).into());
         }
         Ok(Self {
             title: title.trim().to_owned(),
@@ -210,14 +226,36 @@ fn open_database(path: &Path) -> Result<Connection, Error> {
     if tx.table_exists(None, "feedback")? && !tx.column_exists(None, "feedback", "tree_id")? {
         tx.execute_batch("ALTER TABLE feedback RENAME TO legacy_feedback")?;
     }
+    // SQLite cannot widen a column's CHECK in place. Keep the old choices
+    // until the new columns are populated, without replacing the parent table.
+    let version: u32 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let expand_choices = version == 0
+        && tx.table_exists(None, "forms")?
+        && tx.column_exists(None, "forms", "background")?;
+    if expand_choices {
+        tx.execute_batch(
+            "ALTER TABLE forms RENAME COLUMN background TO old_background;
+             ALTER TABLE forms RENAME COLUMN holder TO old_holder;",
+        )?;
+    }
     tx.execute_batch(include_str!("../sql/trees.sql"))?;
     if !tx.column_exists(None, "forms", "background")? {
         tx.execute_batch(
             "ALTER TABLE forms ADD COLUMN background TEXT NOT NULL DEFAULT 'valley'
-                 CHECK (background IN ('valley', 'blossom', 'moonrise'));
+                 CHECK (background IN ('valley', 'blossom', 'moonrise', 'noel', 'evergreen', 'starlight'));
              ALTER TABLE forms ADD COLUMN holder TEXT NOT NULL DEFAULT 'jade'
-                 CHECK (holder IN ('jade', 'terracotta', 'porcelain'));",
+                 CHECK (holder IN ('jade', 'terracotta', 'porcelain', 'cranberry', 'holly', 'frost'));",
         )?;
+    }
+    if expand_choices {
+        tx.execute_batch(
+            "UPDATE forms SET background = old_background, holder = old_holder;
+             ALTER TABLE forms DROP COLUMN old_background;
+             ALTER TABLE forms DROP COLUMN old_holder;",
+        )?;
+    }
+    if version == 0 {
+        tx.execute_batch("PRAGMA user_version = 1;")?;
     }
     tx.execute_batch(include_str!("../sql/schema.sql"))?;
     tx.commit()?;

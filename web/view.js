@@ -116,8 +116,14 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     canvas.style.cursor = "";
     angle = 0;
     model = rotation.hidden ? null : modelBonsai(tree);
-    const holder = tree.holder === "terracotta" ? "a rectangular terracotta tray"
-      : tree.holder === "porcelain" ? "a blue and white porcelain bowl" : "a teal ceramic pot";
+    const holder = {
+      jade: "a teal ceramic pot",
+      terracotta: "a rectangular terracotta tray",
+      porcelain: "a blue and white porcelain bowl",
+      cranberry: "a cranberry red bowl with gold stars",
+      holly: "an ivory pot with green holly leaves and red berries",
+      frost: "a blue bowl with white snowflakes",
+    }[tree.holder] ?? "a ceramic pot";
     const description = `Bonsai with a twisting trunk and green foliage in ${holder}.`;
     canvas.setAttribute("aria-label", model
       ? `3D ${description} Drag or use the left and right arrow keys to rotate. Press Home to reset.`

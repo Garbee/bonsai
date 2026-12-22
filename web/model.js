@@ -36,9 +36,20 @@ function modelBonsai(tree) {
   function pot() {
     const jade = [44, 113, 111], gold = [240, 187, 100], moss = [85, 110, 38];
     const clay = [204, 99, 57], china = [248, 241, 222], cobalt = [43, 77, 140];
+    const festive = festiveHolder(tree.holder);
+    function festiveProfile({ foot, base, shoulder, lip, body, rim, trim }) {
+      return [
+        [foot - 5, 743, rim, .4], [foot, 738, rim, .8], [foot, 722, rim, 1],
+        [foot - 5, 719, rim, .45], [base - 12, 714, body, .49], [base, 705, body, .87],
+        [shoulder, 645, body, 1.18], [shoulder, 643, body, .37],
+        [lip - 4, 642, trim, .85], [lip, 638, trim, 1.2], [lip, 634, rim, .74],
+        [lip, 622, rim, 1.25], [lip - 3, 619, trim, 1.2], [304, 619, rim, 1],
+        [301, 621, trim, 1], [300, 636, rim, .45],
+      ];
+    }
     // Sweep each cross section from the foot up to the inside of the lip.
     const rectangular = tree.holder === "terracotta";
-    const profile = rectangular ? [
+    const profile = festive ? festiveProfile(festive) : rectangular ? [
       [250, 727, clay, .36], [267, 721, clay, .58], [268, 713, clay, .85],
       [259, 710, clay, .4], [272, 707, clay, .65], [275, 701, clay, 1.15],
       [276, 697, clay, .9], [293, 657, clay, 1], [295, 649, clay, .55],
@@ -64,7 +75,8 @@ function modelBonsai(tree) {
     const count = 112;
     for (const [i, [radius, y, color, light]] of profile.entries()) {
       const start = vertices.length;
-      const glossy = color === jade || color === china || color === cobalt;
+      const glossy = color === jade || color === china || color === cobalt
+        || color === festive?.body || color === festive?.rim;
       for (let j = 0; j < count; j++) {
         const x = Math.cos(j * turn / count), z = Math.sin(j * turn / count);
         // A superellipse gives the clay tray flat sides and rounded corners.
@@ -73,6 +85,15 @@ function modelBonsai(tree) {
         vertex(500 + r * x, y, r * z * .65, color, light, normal);
       }
       if (i) band(start, count);
+    }
+    if (festive) {
+      wrapPattern(festive, (color, points) => {
+        const start = vertices.length;
+        for (const { x, y, z } of points) {
+          vertex(500 + x, 675 + y, z * .65, color, 1.16, unit(x, 0, z));
+        }
+        for (let i = 2; i < points.length; i++) triangles.push(start, start + i - 1, start + i);
+      });
     }
   }
 

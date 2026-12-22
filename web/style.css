@@ -60,6 +60,15 @@ button svg {
   background-image: url(blossom.webp);
   opacity: .78;
 }
+[data-background="noel"] { background: linear-gradient(#fff3e9, #fdf4e8, #fbf7ef); }
+[data-background="noel"]::before { background-image: url(noel.webp); }
+[data-background="evergreen"] { background: linear-gradient(#f7f8ef, #faf8ed, #f0f6ed); }
+[data-background="evergreen"]::before { background-image: url(evergreen.webp); }
+[data-background="starlight"] { background: linear-gradient(#e8edf9, #f6f3fc, #eef6f9); }
+[data-background="starlight"]::before {
+  background-image: url(starlight.webp);
+  mask-image: linear-gradient(#0001, #000e 32%, #000e 72%, transparent);
+}
 [data-background="moonrise"] {
   background: linear-gradient(#eeedf7, #faf7f4 55%, #f2f0f6);
 }
@@ -329,7 +338,8 @@ dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
 
 #plant { width: min(900px, 94vw); padding: 0; }
 #plant[open] { display: grid; grid-template-columns: 1fr 1.1fr; }
-#plant form { padding: 32px 36px; min-width: 0; }
+#plant form { padding: 26px 32px; min-width: 0; }
+#plant h2 { margin-bottom: 16px; }
 #plant .close { z-index: 1; }
 .preview {
   position: relative;
@@ -361,15 +371,22 @@ dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
   mask-image: linear-gradient(transparent 27%, #000c 58%, #000c 75%, transparent);
 }
 .preview [data-background="moonrise"]::after { top: 18%; width: 55%; }
+@media (min-width: 821px) {
+  .preview :is([data-background="noel"], [data-background="starlight"])::before {
+    inset: 55% 0 auto;
+    translate: 0 -50%;
+    aspect-ratio: 1.55;
+  }
+}
 .details { display: grid; grid-template-columns: minmax(0, 1fr) 7em; gap: 14px; }
 .details label { margin: 0; }
 #plant fieldset {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   border: 0;
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   padding: 0;
 }
 #plant legend { font-weight: 600; margin-bottom: 7px; padding: 0; }
@@ -395,12 +412,13 @@ fieldset input { position: absolute; inset: 0; height: 100%; margin: 0; opacity:
 fieldset img, fieldset canvas {
   display: block;
   width: 100%;
-  height: 52px;
+  height: 46px;
   border-radius: 11px 11px 0 0;
   object-fit: cover;
-  margin-bottom: 5px;
+  margin-bottom: 3px;
 }
-fieldset canvas { object-fit: contain; padding: 8px; margin-bottom: 0; }
+fieldset canvas { object-fit: contain; padding: 6px; height: 42px; margin-bottom: 0; }
+#plant .primary { margin-top: 16px; }
 .share-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 .share-row button { padding: 8px 12px; font-size: 14px; background: #e2ead9; }
 .share-row button:hover { background: #d7e4c9; }
@@ -450,30 +468,46 @@ fieldset canvas { object-fit: contain; padding: 8px; margin-bottom: 0; }
   .birds { top: 32%; left: 9%; width: 17vw; }
   [data-background="moonrise"]::after { top: 24%; width: 58%; }
   #landscape[data-background="moonrise"]::before { mask-image: linear-gradient(transparent 27%, #000b 57%, #000b 74%, transparent); }
+  #landscape:is([data-background="noel"], [data-background="starlight"])::before {
+    height: min(65vw, 60%);
+    top: 58%;
+    translate: 0 -50%;
+  }
 }
-@media (min-width: 821px) and (max-height: 680px) {
+@media (max-width: 820px), (max-height: 820px) {
+  #plant fieldset { margin-top: 10px; }
+  #plant h2 { margin-bottom: 10px; }
+  #plant .note { margin-top: 10px; }
+  fieldset img, fieldset canvas { height: 36px; }
+}
+@media (min-width: 821px) and (max-height: 820px) {
   .preview { position: sticky; top: 0; max-height: 90svh; }
   #preview-title { font-size: min(30px, 6svh); }
+  #plant form { padding-block: 18px; }
 }
 @media (max-width: 820px) {
   #plant { width: min(450px, 94vw); max-height: 95svh; }
-  #plant[open] { grid-template-columns: 1fr; }
-  #plant form { padding: 20px 24px 24px; }
+  #plant[open] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  #plant form { padding: 14px 20px 18px; overflow-y: auto; }
   #plant .close { top: 8px; right: 8px; background: #fffdf8c9; }
-  #plant h2 { margin-bottom: 15px; }
   .preview {
     grid-template-rows: auto;
-    height: clamp(125px, 21svh, 190px);
+    height: clamp(110px, 16svh, 180px);
     border: 0;
     border-bottom: 1px solid var(--line);
   }
   .preview p { display: none; }
   .preview .scene::before { inset: 0; background-size: 100% 100%; mask-image: none; }
   .preview [data-background="moonrise"]::after { display: none; }
-  .preview .tree { width: clamp(125px, 21svh, 190px); }
-  #plant fieldset { margin-top: 14px; gap: 8px; }
-  fieldset img, fieldset canvas { height: 42px; }
-  #plant .primary { margin-top: 16px; }
+  .preview .tree { width: clamp(125px, 18svh, 200px); }
+}
+/* Preserve the circular baubles as the view and the preview change shape. */
+#landscape[data-background="evergreen"]::before, .preview [data-background="evergreen"]::before {
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  height: auto;
+  aspect-ratio: 1817 / 866;
+  mask-image: linear-gradient(transparent, black 24%, black 78%, transparent);
 }
 @media (max-width: 700px) {
   .brand { font-size: 27px; gap: 6px; }

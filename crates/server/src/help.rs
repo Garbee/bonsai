@@ -1,4 +1,4 @@
-use crate::{DEFAULT_ADDRESS, DEFAULT_DATABASE_PATH, DEFAULT_LIMIT, Error};
+use crate::{BACKGROUNDS, DEFAULT_ADDRESS, DEFAULT_DATABASE_PATH, DEFAULT_LIMIT, Error, HOLDERS};
 
 const SERVE: &str = "serve [ADDRESS]";
 const CREATE: &str = "create-tree TITLE [LIMIT] [OPTIONS]";
@@ -8,11 +8,20 @@ const HELP: &str = "help [COMMAND]";
 const TREE_ID: &str = "The 32 characters after ?tree= in the public link.";
 const CREATE_EXAMPLE: &str =
     r#"./server create-tree "Gratitude Tree" 10 --background blossom --holder terracotta"#;
-const APPEARANCE: &str = "  --background NAME   valley (default), blossom or moonrise
-  --holder NAME       jade (default), terracotta or porcelain";
 const SERVE_EXAMPLE: &str = "./server serve 127.0.0.1:8080";
 
+fn appearance() -> String {
+    format!(
+        "  --background NAME   {} (default), {}\n  --holder NAME       {} (default), {}",
+        BACKGROUNDS[0],
+        BACKGROUNDS[1..].join(", "),
+        HOLDERS[0],
+        HOLDERS[1..].join(", ")
+    )
+}
+
 pub fn overview() {
+    let appearance = appearance();
     println!(
         r#"Run the Bonsai web app and manage feedback trees.
 
@@ -33,7 +42,7 @@ Arguments
   TREE_ID   {TREE_ID}
 
 Tree appearance
-{APPEARANCE}
+{appearance}
 
 Examples
   {CREATE_EXAMPLE}
@@ -68,14 +77,15 @@ Choose a LIMIT of 1 to 25 flowers per tree (default {DEFAULT_LIMIT}).
 When a tree fills up, the next one uses the same link, key and appearance.
 
 Options
-{APPEARANCE}
+{appearance}
 
 Append the public path on the first line to your server URL for readers.
 Save the private access key on the second line. Contributors need it to
 leave messages, and the server only stores its hash.
 
 Example
-  {CREATE_EXAMPLE}"
+  {CREATE_EXAMPLE}",
+                appearance = appearance()
             ),
         ),
         "show-tree" => (

@@ -14,8 +14,9 @@ the public path in `Location` and the private `accessKey` in the JSON body.
 
 The optional JSON fields `background` and `holder` correspond to the
 `--background` and `--holder` command options. A background can be
-`valley` (default), `blossom` or `moonrise`. A holder can be `jade`
-(default), `terracotta` or `porcelain`. The form stores both choices
+`valley` (default), `blossom`, `moonrise`, `noel`, `evergreen` or `starlight`.
+A holder can be `jade` (default), `terracotta`, `porcelain`, `cranberry`,
+`holly` or `frost`. The form stores both choices
 so every numbered tree under the link returns them, including in the
 response to a message submission.
 
@@ -125,7 +126,9 @@ The initializer renames the original `feedback(id, message)` table to
 `legacy_feedback`. Its rows have no form or recipient and stay private.
 Public lookups leave the database untouched. Forms created before the
 appearance options were added use `valley` and `jade` both before and after
-initialization. Forms without a key remain readable and need a key from
+initialization. The first upgrade to `user_version = 1` expands the
+appearance checks and preserves each form’s saved choices.
+Forms without a key remain readable and need a key from
 `rotate-tree-key` before accepting shared messages.
 Existing browser-only messages stay in local private copies under
 **My trees**. The browser stores just a bookmark and last seen count for

@@ -74,6 +74,7 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("index.html", "text/html; charset=utf-8"),
     asset!("style.css", "text/css"),
     asset!("bonsai.js", "text/javascript"),
+    asset!("holders.js", "text/javascript"),
     asset!("draw.js", "text/javascript"),
     asset!("model.js", "text/javascript"),
     asset!("view.js", "text/javascript"),
@@ -84,6 +85,9 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("landscape.webp", "image/webp"),
     asset!("blossom.webp", "image/webp"),
     asset!("moonrise.webp", "image/webp"),
+    asset!("noel.webp", "image/webp"),
+    asset!("evergreen.webp", "image/webp"),
+    asset!("starlight.webp", "image/webp"),
 ];
 
 async fn asset(uri: Uri) -> Result<impl IntoResponse, StatusCode> {
