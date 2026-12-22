@@ -190,6 +190,24 @@ h1, h2 {
   background: linear-gradient(90deg, transparent, #c5aa76);
 }
 .progress::after { transform: scaleX(-1); }
+#new-messages {
+  background: #fae1d6;
+  color: #803c32;
+  font-size: 14px;
+  padding: 5px 12px;
+}
+#new-messages:hover { background: #f8d1c0; }
+#complete {
+  margin: 6px 0 0;
+  font: italic 21px/1.25 var(--serif);
+}
+.stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(24px, 5vw, 96px);
+  width: 100%;
+}
 
 .tree {
   position: relative;
@@ -213,12 +231,20 @@ h1, h2 {
   background: radial-gradient(ellipse, #392e1c59 25%, transparent 69%);
   z-index: -1;
 }
-.bonsai {
+.bonsai, #leaves:not([hidden]) {
   display: block;
   position: relative;
   height: auto;
   width: 100%;
 }
+.crown, .petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#leaves { transform-origin: 50% 80%; }
+.flower { pointer-events: auto; }
+.petals { overflow: hidden; }
 .rotatable {
   touch-action: pan-y pinch-zoom;
   cursor: grab;
@@ -227,12 +253,18 @@ h1, h2 {
 .rotatable:active { cursor: grabbing; }
 .tree:has(.rotatable)::before { bottom: -1.8%; }
 .tree:has(.rotatable)::after { bottom: 2%; width: 48%; left: 26%; }
-.rotatable + #flowers .flower {
+.rotatable + .crown .flower {
   width: 6.8%;
   pointer-events: none;
   animation: none;
 }
-.rotatable + #flowers .flower::before { display: none; }
+.rotatable + .crown .flower::before { display: none; }
+/* Keep the location marked if another branch still covers the selected
+   blossom. The mesh remains the only pointer target in 3D. */
+.rotatable + .crown .flower[hidden]:is([aria-current], .mine) {
+  display: flex;
+  background: #fff9de66 url(flower.svg) center / 72% no-repeat;
+}
 #rotation button {
   position: absolute;
   bottom: 7%;
@@ -264,16 +296,72 @@ h1, h2 {
 .flower:nth-child(5n)::before { filter: brightness(1.09); }
 .flower:hover, .flower:focus-visible { scale: 1.23; z-index: 1; }
 .flower:focus-visible { outline-color: white; }
+.flower[aria-current], .flower.mine {
+  z-index: 2;
+  box-shadow: 0 0 0 2px #fff9de, 0 0 0 4px #b8752a, 0 0 0 6px #fff9de, 0 0 16px 8px #ffe095a6;
+}
+.tree:has([aria-current]) .mine:not([aria-current]) { box-shadow: none; }
 @keyframes bloom {
   from { scale: .1; rotate: -35deg; }
   70% { scale: 1.2; }
 }
+@keyframes breeze {
+  0%, 100% { transform: skewX(-.32deg); }
+  38% { transform: skewX(.4deg) scaleY(1.003); }
+  68% { transform: skewX(.08deg); }
+}
+@keyframes drift {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  3%, 18% { opacity: .88; }
+  12% { transform: translate(3em, 4em) rotate(145deg); }
+  26%, 100% { opacity: 0; transform: translate(1em, 10em) rotate(340deg); }
+}
+@keyframes sunlight {
+  from { opacity: .08; }
+  to { opacity: .35; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .bloom { animation: bloom .6s ease-out; }
   .track::before { transition: transform .2s; }
+  #leaves { animation: breeze 9s ease-in-out infinite; }
+  :where(.tree:has(.flower)) .petals i {
+    position: absolute;
+    top: 17%;
+    left: 32%;
+    font-size: clamp(11px, 2svh, 24px);
+    width: .52em;
+    height: .8em;
+    border-radius: 90% 5% 80% 30%;
+    background: linear-gradient(45deg, #ffddd2, #ef8b84);
+    opacity: 0;
+    animation: drift 22s 3s ease-in infinite;
+  }
+  .petals i:nth-child(2) { top: 31%; left: 70%; animation-delay: 11s; }
+  .petals i:nth-child(3) { top: 47%; left: 15%; animation-delay: 19s; }
+  #landscape:not([data-background="moonrise"], [data-background="starlight"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 78% 30%, #fff1bf, transparent 55%);
+    animation: sunlight 10s ease-in-out alternate infinite;
+  }
 }
-.actions { margin-top: 6px; }
-#previous:not([hidden]) { display: flex; margin: 0 auto 12px; min-height: 36px; }
+.actions { max-width: 100%; padding-inline: 12px; }
+.choices, .siblings {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.choices .outline { background: #fffdf4b3; padding-inline: 22px; }
+.choices .outline:hover { background: #fffdf4; }
+.siblings { column-gap: 24px; }
+.siblings button { min-height: 40px; margin-top: 6px; font-size: 15px; }
+.siblings button:hover, .draft-actions button:hover { text-decoration: underline; }
+#hint:empty, #prompt:empty { display: none; }
+#download-error { color: #933628; }
+#keepsake:disabled { opacity: .6; cursor: wait; }
 .primary {
   min-height: 56px;
   padding: 0 31px;
@@ -338,6 +426,13 @@ dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
 .message-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
 .message-heading > * { margin-top: 0; }
 #message-count { font-variant-numeric: tabular-nums; }
+#compose h2 { margin-bottom: 14px; }
+#key-hint { margin: 0 0 20px; }
+.draft-actions { display: flex; justify-content: space-between; gap: 8px; }
+.draft-actions button { min-height: 36px; font-size: 14px; }
+#discard { color: #904737; }
+#prompt { margin-top: 2px; font: italic 18px/1.35 var(--serif); }
+#compose label:has([name=sender]) { margin-top: 6px; }
 
 #plant { width: min(900px, 94vw); padding: 0; }
 #plant[open] { display: grid; grid-template-columns: 1fr 1.1fr; }
@@ -450,9 +545,55 @@ fieldset canvas { object-fit: contain; padding: 6px; height: 42px; margin-bottom
 }
 #trees button[aria-current] { background: #e2ead9; }
 #trees button span { margin-left: auto; white-space: nowrap; font-weight: 400; }
-#read { text-align: center; overflow-wrap: anywhere; }
-#read h2 { margin-block: 8px 20px; }
-#message { white-space: pre-wrap; }
+main:has(#read:not([hidden])) { justify-content: space-evenly; }
+.stage:has(#read:not([hidden])) + .actions { display: none; }
+.stage:has(#read:not([hidden])) .tree { width: min(49vw, 75svh, 760px); }
+#read {
+  position: relative;
+  width: min(37vw, 430px);
+  padding: 34px 30px 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: 25px;
+  background: #fffdf6;
+  box-shadow: 0 12px 45px #352b131c;
+  border: 1px solid #dcd9c7;
+  touch-action: pan-y pinch-zoom;
+}
+#close-reader { z-index: 1; background: #fffdf6; }
+#close-reader:hover { background: #e9edde; }
+.seal { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.seal::before, .seal::after {
+  content: "";
+  width: 62px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b68a4c);
+}
+.seal::after { transform: scaleX(-1); }
+.letter { max-height: 39svh; overflow: auto; touch-action: pan-y pinch-zoom; }
+.letter.more { mask-image: linear-gradient(black calc(100% - 22px), transparent); }
+.letter:focus-visible { outline: 2px solid #a26a32; outline-offset: -2px; }
+#read h2 { margin: 14px 0; font-size: 32px; }
+#read h2.long { font-size: 20px; line-height: 1.2; }
+#message { min-height: 4.8em; font-size: 17px; line-height: 1.6; white-space: pre-wrap; }
+.paging {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 23px;
+  padding-top: 17px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.paging button {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line);
+}
+#forward { color: var(--paper); background: var(--pine); }
+.paging button:disabled { opacity: .38; cursor: default; }
+.paging button:hover:enabled { box-shadow: 0 0 0 3px var(--line); }
 
 @media (max-aspect-ratio: 1/1) {
   #landscape::before {
@@ -553,6 +694,12 @@ fieldset canvas { object-fit: contain; padding: 6px; height: 42px; margin-bottom
   .primary { min-height: 51px; }
   #hint { margin-top: 12px; }
 }
+@media (min-width: 761px) and (min-height: 601px) {
+  main:has(#complete:not([hidden]), #previous:not([hidden])) .tree {
+    width: min(78vw, max(370px, 112svh - 385px), 65svh, 900px);
+  }
+  main:has(#complete:not([hidden])) { gap: 14px; }
+}
 @media (max-height: 600px) and (min-width: 550px) {
   header { top: 12px; }
   main {
@@ -563,14 +710,80 @@ fieldset canvas { object-fit: contain; padding: 6px; height: 42px; margin-bottom
     padding: 70px 3vw 12px;
     gap: 0;
   }
-  main .tree {
+  .stage {
     grid-column: 2;
     grid-row: 1 / 3;
-    width: min(50vw, max(294px, 93svh));
   }
+  main .tree { width: min(50vw, max(294px, 93svh)); }
   .heading { align-self: end; padding-bottom: 12px; }
-  h1 { font-size: min(5.2vw, 50px); }
+  h1 { font-size: min(5.2vw, 8.4svh, 50px); }
   .progress::before, .progress::after, #landscape > * { display: none; }
   .actions { align-self: start; }
   #landscape::before { opacity: .5; }
+  main:has(#read:not([hidden])) { display: flex; padding: 65px 0 14px; gap: 8px; }
+  main:has(#read:not([hidden])) .heading { display: none; }
+  .stage:has(#read:not([hidden])) .tree { width: min(45vw, 94svh); }
+  #read { width: 44vw; padding: 12px 18px; }
+  .seal { display: none; }
+  #read h2 { margin: 6px 30px 10px; font-size: 25px; }
+  #message { font-size: 15px; }
+  .paging { margin-top: 12px; padding-top: 10px; }
+}
+@media (max-width: 760px) and (min-height: 601px), (max-width: 549px) {
+  main { gap: 16px; padding-bottom: 18px; }
+  main:has(#read:not([hidden])) { gap: 12px; }
+  .stage { flex-direction: column; gap: 20px; }
+  .stage:has(#read:not([hidden])) .tree { width: min(90vw, 45svh, 440px); }
+  main:has(#read:not([hidden])) h1 { font-size: clamp(28px, 5svh, 44px); }
+  main:has(#read:not([hidden])) #complete { display: none; }
+  #read { width: min(92vw, 435px); padding: 16px 20px 14px; }
+  .seal { display: none; }
+  .letter { max-height: max(165px, 23svh); }
+  #read h2 { margin: 4px 26px 10px; font-size: 26px; }
+  #message { font-size: 16px; line-height: 1.48; min-height: 4.44em; }
+  .paging { margin-top: 14px; padding-top: 10px; }
+  .progress:has(#new-messages:not([hidden]))::before,
+  .progress:has(#new-messages:not([hidden]))::after { display: none; }
+}
+@media (max-width: 549px) and (max-height: 720px) {
+  main:has(#read:not([hidden])) { padding-block: 70px 12px; gap: 8px; }
+  main:has(#read:not([hidden])) h1 { font-size: 28px; }
+  main:has(#read:not([hidden])) .progress { margin-top: 4px; }
+  .stage:has(#read:not([hidden])) .tree { width: min(90vw, 39svh); }
+  .stage { gap: 12px; }
+}
+@media (max-width: 535px), (max-height: 600px) {
+  .choices { gap: 8px; }
+  .choices:has(> button:not([hidden]) ~ button:not([hidden])) button {
+    min-height: 48px;
+    padding: 6px 14px;
+    font-size: 15px;
+    gap: 6px;
+  }
+  .choices:has(> button:not([hidden]) ~ button:not([hidden])) svg { display: none; }
+  .siblings { column-gap: 14px; }
+  .siblings button { font-size: 14px; }
+}
+@media (max-width: 374px), (max-height: 425px) and (min-width: 700px) {
+  .choices:has(> button:not([hidden]) ~ button:not([hidden])) button {
+    flex: 1;
+    line-height: 1.25;
+    padding-inline: 8px;
+    min-width: 0;
+  }
+  .siblings { column-gap: 10px; }
+  .siblings button { font-size: 13px; gap: 4px; }
+}
+@media (max-width: 374px) and (max-height: 620px) {
+  main { gap: 8px; padding-block: 70px 10px; }
+  main .tree { width: min(92vw, 47svh); }
+  h1 { font-size: 29px; }
+  #complete { font-size: 18px; }
+  .progress { margin-top: 6px; }
+  .paging { margin-top: 6px; padding-top: 6px; }
+  #message { min-height: 4em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, .flower, .track { transition: none; }
+  .primary:hover, .primary:active { transform: none; }
 }

@@ -117,15 +117,17 @@ function drawHolder(ctx, holder, random) {
   oval(500, 657, 301, 26, "#33261b", "#eed8a0", 3);
 }
 
-function drawBonsai(canvas, tree) {
-  const ctx = canvas.getContext("2d");
+function drawBonsai(canvas, tree, crown) {
+  let ctx = canvas.getContext("2d");
   const random = randomRange(tree.seed ^ 0xa55a);
-  ctx.setTransform(canvas.width / 1000, 0, 0, canvas.height / 800, 0, 0);
-  ctx.clearRect(0, 0, 1000, 800);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-
-  const { fill, oval } = brushes(ctx);
+  function prepare() {
+    ctx.setTransform(canvas.width / 1000, 0, 0, canvas.height / 800, 0, 0);
+    ctx.clearRect(0, 0, 1000, 800);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    return brushes(ctx);
+  }
+  let { fill, oval } = prepare();
 
   // Interpolate both the centerline and thickness through each timber joint.
   // The bark and its highlights follow the same curve as the wood underneath.
@@ -275,6 +277,11 @@ function drawBonsai(canvas, tree) {
   for (let i = 0; i < 38; i++) {
     const x = random(245, 755);
     leaves(x, 664 - (x - 500) ** 2 * .0002 + random(-6, 3), 24, 10, 4, Math.floor(random(2, 6)));
+  }
+  // Only the live view separates the moving leaves from the trunk and pot.
+  if (crown) {
+    ctx = crown.getContext("2d");
+    ({ fill, oval } = prepare());
   }
   // Back every future bloom with leaves, including those near a pad's edge.
   for (const { x, y } of tree.flowers) leaves(x, y, 23, 16, 9, 3);

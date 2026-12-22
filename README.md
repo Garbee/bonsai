@@ -47,10 +47,28 @@ keep their original appearance.
 
 Share the public link with readers. Send the key separately to contributors.
 Choose **Leave a message** and enter the key each time you add a flower.
-Anyone with the link can select the flower to read the message and sender
-name. The server chooses the tree and flower position for each message.
-New messages appear automatically while the link is open. If a tree fills
-up, you can keep reading it and choose **View next tree** when ready.
+Choose **Give me a prompt** for an idea. Your unfinished message and name
+stay in this tab if you close the dialog or reload the page. Posting or
+choosing **Discard draft** clears the draft. The app never saves the key.
+
+## Read messages
+
+Select a flower or choose **Read messages**. Use the arrows, swipe across
+the note, or press the left and right arrow keys to move between messages.
+The highlighted flower follows along. Press **Escape** to close the reader.
+In 3D, the arrow keys still turn the tree when the tree itself has focus.
+
+New flowers open automatically without interrupting the current message.
+The **new** count shows messages added since the last visit to this numbered
+tree in this browser. Select the count to jump to the first new note.
+Your own new flower is highlighted briefly. The app follows your device’s
+reduced motion preference for blooms, rotation and scenery.
+
+When a tree is in full bloom, choose **Read all messages** or **Download
+keepsake**. The keepsake is a printable, self-contained HTML file with a
+front view of the tree, all its messages and sender names. Anyone with the
+file can read it offline. It contains no shared link or access key.
+Choose **View next tree** when you’re ready to continue.
 
 ## Read trees offline
 

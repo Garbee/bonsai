@@ -15,7 +15,7 @@ function treeCamera(angle) {
   };
 }
 
-function drawModel(canvas, model, angle, count = 0) {
+function drawModel(canvas, model, angle, count = 0, grown = count, bloom = 1) {
   const { width, height } = canvas;
   const ctx = canvas.getContext("2d");
   const image = ctx.createImageData(width, height);
@@ -27,7 +27,16 @@ function drawModel(canvas, model, angle, count = 0) {
   const project = treeCamera(angle);
   const cos = Math.cos(angle), sin = Math.sin(angle);
   const points = model.vertices.map(vertex => {
-    const { x, y, z } = project(vertex);
+    let point = vertex;
+    if (bloom < 1 && vertex.flower > grown && vertex.flower <= count) {
+      const site = model.flowers[vertex.flower - 1];
+      point = {
+        x: site.x + (vertex.x - site.x) * bloom,
+        y: site.y + (vertex.y - site.y) * bloom,
+        z: site.z + (vertex.z - site.z) * bloom,
+      };
+    }
+    const { x, y, z } = project(point);
     const { normal, r, g, b } = vertex;
     let light = 1, gloss = 0;
     if (normal) {
@@ -81,7 +90,7 @@ function drawModel(canvas, model, angle, count = 0) {
   return { hits, visible };
 }
 
-function createTreeView(canvas, flowers, toggle, rotation) {
+function createTreeView(canvas, flowers, toggle, rotation, leaves) {
   const fullWidth = canvas.width;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let tree, model, drag, frame, picking;
@@ -97,7 +106,7 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     });
   }
 
-  function draw(moving = false) {
+  function draw(moving = false, grown, bloom) {
     // Draw fewer pixels during a drag and restore full detail at rest,
     // including when the switch interrupts a turn.
     const width = moving ? 700 : fullWidth;
@@ -105,8 +114,8 @@ function createTreeView(canvas, flowers, toggle, rotation) {
       canvas.width = width;
       canvas.height = width * .8;
     }
-    picking = model && drawModel(canvas, model, angle, flowers.childElementCount);
-    if (!model) drawBonsai(canvas, tree);
+    picking = model && drawModel(canvas, model, angle, flowers.childElementCount, grown, bloom);
+    if (!model) drawBonsai(canvas, tree, leaves);
     positionFlowers();
   }
 
@@ -116,6 +125,7 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     canvas.style.cursor = "";
     angle = 0;
     model = rotation.hidden ? null : modelBonsai(tree);
+    leaves.hidden = !!model;
     const holder = {
       jade: "a teal ceramic pot",
       terracotta: "a rectangular terracotta tray",
@@ -138,15 +148,19 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     if (rotation.hidden) canvas.removeAttribute("tabindex");
     else canvas.tabIndex = 0;
     reset();
+    const selected = flowers.querySelector("[aria-current]") ?? flowers.querySelector(".mine");
+    if (selected) reveal(Array.from(flowers.children).indexOf(selected));
   };
 
-  function turn(by) {
+  function turn(by, grown) {
     cancelAnimationFrame(frame);
     const start = performance.now(), from = angle;
+    const duration = grown === undefined ? 250 : 580;
     function step(now) {
-      const t = reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (now - start) / 250));
-      angle = from + by * (1 - (1 - t) ** 3);
-      draw(t < 1);
+      const t = reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (now - start) / duration));
+      const progress = 1 - (1 - t) ** 3;
+      angle = from + by * progress;
+      draw(t < 1, grown, progress);
       if (t < 1) frame = requestAnimationFrame(step);
     }
     frame = requestAnimationFrame(step);
@@ -196,7 +210,10 @@ function createTreeView(canvas, flowers, toggle, rotation) {
   };
   canvas.onpointerup = event => {
     if (drag?.id !== event.pointerId || !drag.flower || drag.flower !== flowerAt(event)) return;
-    flowers.children[drag.flower - 1].click();
+    const flower = flowers.children[drag.flower - 1];
+    drag = null;
+    if (canvas.width !== fullWidth) draw();
+    flower.click();
   };
   canvas.onlostpointercapture = event => {
     if (drag?.id !== event.pointerId) return;
@@ -206,11 +223,29 @@ function createTreeView(canvas, flowers, toggle, rotation) {
     if (turned || canvas.width !== fullWidth) draw();
   };
 
-  return (seed, holder = "jade") => {
+  function reveal(index) {
+    if (!model || drag) return;
+    // Turn toward a bloom when only a sliver is visible. A POST can arrive
+    // before the first frame of growth, when the picking buffer is still old.
+    const growing = picking.visible.length - 1;
+    if (picking.visible[index + 1] >= canvas.width ** 2 * .00035) return;
+    const { normal } = model.flowers[index];
+    const delta = Math.atan2(-normal.x, normal.z) - angle;
+    turn(Math.atan2(Math.sin(delta), Math.cos(delta)), index >= growing ? growing : undefined);
+  }
+
+  function render(seed, holder = "jade", grown) {
     toggle.hidden = false;
-    if (tree?.seed === seed && tree.holder === holder) return model ? draw() : positionFlowers();
+    if (tree?.seed === seed && tree.holder === holder) {
+      if (!model) return positionFlowers();
+      if (grown < flowers.childElementCount && !drag && !reducedMotion.matches) {
+        return turn(0, grown);
+      }
+      return draw();
+    }
     tree = generateBonsai(seed);
     tree.holder = holder;
     reset();
-  };
+  }
+  return { render, reveal };
 }

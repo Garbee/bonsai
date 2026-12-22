@@ -81,3 +81,32 @@ function addLocalMessage(garden, message) {
     garden.trees.push(newTree(tree.title, tree.limit, tree.number + 1));
   }
 }
+
+// Numbered trees share a posting destination. A draft follows the link even
+// if its last spot fills while someone is writing. Never store the access key.
+const drafts = new Map();
+function draftKey(tree) {
+  return `bonsai.draft.${tree.id ?? tree.seed}`;
+}
+
+function loadDraft(tree) {
+  const key = draftKey(tree);
+  if (drafts.has(key)) return drafts.get(key);
+  try {
+    return JSON.parse(sessionStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(tree, text, sender) {
+  const key = draftKey(tree);
+  const draft = text || sender ? { text, sender } : null;
+  drafts.set(key, draft);
+  try {
+    if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // If storage is unavailable the draft still survives closing the dialog.
+  }
+}

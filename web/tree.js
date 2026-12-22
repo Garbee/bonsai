@@ -3,10 +3,12 @@ const warnStorage = () => { get("storage-warning").hidden = false; };
 const localPreview = location.protocol === "file:";
 const garden = loadGarden(warnStorage, localPreview);
 const database = !localPreview && openTreeDatabase().catch(warnStorage);
-let shared;
-const renderTree = createTreeView(
+let shared, currentTree;
+const view = createTreeView(
   document.querySelector("main .bonsai"), get("flowers"), get("view-3d"), get("rotation"),
+  get("leaves"),
 );
+const reader = createReader(view);
 const plant = get("plant");
 const plantForm = plant.querySelector("form");
 const compose = get("compose");
@@ -24,20 +26,34 @@ function treeHint(tree) {
   if (!localPreview && !tree.id) return "Only this browser can see these earlier messages.";
   if (tree.id && !localPreview && !shared.connected) return "Showing a saved tree. Connect for updates.";
   if (!localPreview && !tree.writable) return "This tree is read-only.";
-  if (tree.messages.length === tree.limit) return "This tree is full. Select a flower to read its message.";
-  if (tree.messages.length) return "Select a flower to read its message.";
-  return localPreview ? "Each message adds a flower to this tree." : "You need an access key to add a flower.";
+  if (tree.messages.length === tree.limit) return "";
+  if (!localPreview) return "You’ll need an access key to add a flower.";
+  return "Each message adds a flower to this tree.";
 }
 
 function updateActions(tree) {
   const full = tree.messages.length === tree.limit;
+  const writing = document.activeElement === get("write");
   get("previous").hidden = !tree.id || tree.number === 1;
   get("write").hidden = full || (!localPreview && (!shared?.connected || !tree.writable));
   get("next").hidden = !full || (!tree.id && tree.next === undefined);
+  get("complete").hidden = get("keepsake").hidden = !full;
+  const read = get("read-all");
+  read.hidden = !tree.messages.length;
+  read.classList.toggle("primary", get("write").hidden);
+  read.classList.toggle("outline", !get("write").hidden);
+  read.querySelector("span").textContent = full ? "Read all messages" : "Read messages";
+  if (writing && get("write").hidden && !read.hidden) read.focus();
   get("hint").textContent = treeHint(tree);
 }
 
-function showTree(tree) {
+function showTree(tree, posted) {
+  const same = tree.id ? tree.id === currentTree?.id && tree.number === currentTree.number : tree === currentTree;
+  if (!same) {
+    reader.reset();
+    get("download-error").hidden = true;
+  }
+  currentTree = tree;
   if (tree.id) rememberTree(garden, tree);
   saveGarden(garden, warnStorage);
   if (!localPreview) {
@@ -51,9 +67,8 @@ function showTree(tree) {
   document.querySelector(".progress").hidden = false;
   get("count").textContent = `${count} of ${tree.limit} ${tree.limit === 1 ? "flower" : "flowers"}`;
   updateActions(tree);
-  get("flowers").replaceChildren(...tree.messages.map(flower));
   get("landscape").dataset.background = tree.background ?? "valley";
-  renderTree(tree.seed, tree.holder);
+  reader.show(tree, posted);
 }
 
 function stopWatching() {
@@ -75,7 +90,7 @@ function receiveTrees(trees, posted = false) {
   const reconnected = !shared.connected;
   shared.connected = true;
   if (selected) {
-    if (posted || selected !== previous) showTree(selected);
+    if (posted || selected !== previous) showTree(selected, posted ? trees[0].messages.length - 1 : undefined);
     else if (reconnected) updateActions(selected);
   } else if (trees.at(-1).messages.length < trees.at(-1).limit) {
     disconnected(true);
@@ -112,7 +127,11 @@ async function openShared(id, number = 1) {
   const saved = new Map();
   const link = { id, number, saved, connected: false };
   shared = link;
-  for (const name of ["write", "previous", "next"]) get(name).hidden = true;
+  reader.reset();
+  currentTree = null;
+  for (const name of ["write", "previous", "next", "read-all", "keepsake", "complete", "download-error"]) {
+    get(name).hidden = true;
+  }
   get("hint").textContent = "Opening tree…";
   const db = await database;
   if (db) {
@@ -125,9 +144,8 @@ async function openShared(id, number = 1) {
   else {
     document.title = get("title").textContent = "Bonsai";
     document.querySelector(".progress").hidden = true;
-    get("flowers").replaceChildren();
     get("landscape").dataset.background = "valley";
-    renderTree(42);
+    view.render(42);
   }
   connect();
 }
@@ -140,20 +158,20 @@ function visit(index) {
   showTree(tree);
 }
 
-function flower({ text, sender }, index) {
-  const button = document.createElement("button");
-  button.className = "flower";
-  button.setAttribute("aria-label", `Read message ${index + 1} from ${sender}`);
-  button.setAttribute("aria-haspopup", "dialog");
-  button.onclick = () => {
-    get("read-title").textContent = `From ${sender}`;
-    get("message").textContent = text;
-    get("read").showModal();
-  };
-  return button;
-}
+get("keepsake").onclick = async () => {
+  const tree = currentTree;
+  get("keepsake").disabled = true;
+  get("download-error").hidden = true;
+  try {
+    await downloadKeepsake(tree, nameOf(tree));
+  } catch {
+    if (tree === currentTree) get("download-error").hidden = false;
+  } finally {
+    get("keepsake").disabled = false;
+  }
+};
 
-for (const close of document.querySelectorAll(".close")) {
+for (const close of document.querySelectorAll("dialog .close")) {
   close.onclick = () => close.closest("dialog").close();
 }
 
@@ -280,21 +298,46 @@ get("open-tree").onclick = () => {
   location.assign(link);
 };
 
-function updateMessageCount() {
+const prompts = [
+  "What’s something they did that stayed with you?",
+  "When did they make a difficult day easier?",
+  "What’s a small moment you’d love to relive together?",
+  "What have you learned from them?",
+];
+let promptIndex = 0;
+get("suggest").onclick = () => {
+  get("prompt").textContent = prompts[promptIndex++ % prompts.length];
+  get("suggest").textContent = "Another prompt";
+};
+
+function updateDraft() {
   get("message-count").textContent = `${message.value.length} of ${message.maxLength} characters`;
+  get("discard").hidden = !message.value && !messageForm.elements.sender.value;
+  message.setCustomValidity(message.value && !message.value.trim() ? "Enter a message." : "");
 }
 
 get("write").onclick = () => {
-  updateMessageCount();
+  const draft = loadDraft(currentTree);
+  message.value = draft?.text ?? "";
+  messageForm.elements.sender.value = draft?.sender ?? "";
+  updateDraft();
   compose.showModal();
 };
-message.oninput = () => {
-  updateMessageCount();
-  message.setCustomValidity(message.value.trim() ? "" : "Enter a message.");
+message.oninput = messageForm.elements.sender.oninput = () => {
+  updateDraft();
+  saveDraft(currentTree, message.value, messageForm.elements.sender.value);
+};
+get("discard").onclick = () => {
+  message.value = messageForm.elements.sender.value = "";
+  saveDraft(currentTree, "", "");
+  updateDraft();
+  message.focus();
 };
 compose.onclose = () => {
   messageForm.reset();
   message.setCustomValidity("");
+  get("prompt").textContent = "";
+  get("suggest").textContent = "Give me a prompt";
   get("message-error").hidden = true;
 };
 
@@ -332,15 +375,15 @@ messageForm.onsubmit = async event => {
   const text = message.value.trim();
   if (localPreview) {
     addLocalMessage(garden, { text, sender: sender || "Anonymous" });
-    showTree(tree);
+    showTree(tree, tree.messages.length - 1);
   } else {
     tree = await submitSharedMessage(tree.id, text, sender);
     if (!tree) return;
     receiveTrees([tree], true);
   }
+  saveDraft(currentTree, "", "");
   compose.close();
-  get("flowers").children[tree.messages.length - 1].classList.add("bloom");
-  if (!get("next").hidden) get("next").focus();
+  if (get("write").hidden) get("read-all").focus();
 };
 
 get("previous").onclick = () => {
@@ -352,7 +395,7 @@ get("next").onclick = async () => {
   const tree = garden.trees[garden.current];
   if (tree.id) await openShared(tree.id, tree.number + 1);
   else visit(tree.next);
-  get("write").focus();
+  (get("write").hidden ? get("read-all") : get("write")).focus();
 };
 
 async function checkCreation() {
@@ -373,6 +416,8 @@ async function checkCreation() {
 
 async function start() {
   if (localPreview) {
+    get("key-hint").hidden = true;
+    message.setAttribute("aria-describedby", "message-count");
     get("key-label").hidden = accessKey.disabled = true;
     get("visibility").textContent = "Saved in this browser only.";
     collection.querySelector(".note").textContent = "This list and your messages are saved in this browser.";
@@ -402,7 +447,7 @@ async function start() {
   if (params.has("tree")) return openShared(params.get("tree"), Number(params.get("number") ?? 1));
   if (garden.trees.length) return visit(garden.current);
 
-  renderTree(42);
+  view.render(42);
   get("hint").textContent = "Open a tree link to read messages.";
 }
 

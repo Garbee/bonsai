@@ -76,16 +76,28 @@ test("3D blossom shapes vary by tree seed and message position", () => {
   assert.deepEqual(blossomSizes(42), sizes);
 });
 
-function render(drawModel, model, angle, count) {
+function render(drawModel, model, angle, count, ...growth) {
   let pixels;
   const context = {
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     putImageData: image => { pixels = image.data; },
   };
   const canvas = { width: 200, height: 160, getContext: () => context };
-  const { hits, visible } = drawModel(canvas, model, angle, count);
+  const { hits, visible } = drawModel(canvas, model, angle, count, ...growth);
   return { pixels, hits, visible };
 }
+
+test("a new 3D blossom grows from its site without shrinking earlier flowers", () => {
+  const { generateBonsai, modelBonsai, drawModel } = preview();
+  const model = modelBonsai(generateBonsai(42));
+  const before = render(drawModel, model, 0, 2);
+  const start = render(drawModel, model, 0, 3, 2, 0);
+  const halfway = render(drawModel, model, 0, 3, 2, .5);
+  const end = render(drawModel, model, 0, 3, 2, 1);
+  assert.deepEqual(start.pixels, before.pixels);
+  assert.ok(halfway.visible[3] > 0 && halfway.visible[3] < end.visible[3]);
+  assert.deepEqual(end, render(drawModel, model, 0, 3));
+});
 
 test("the 3D rendering changes with the viewing angle and repeats for the same seed", () => {
   const { generateBonsai, modelBonsai, drawModel } = preview();
