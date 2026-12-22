@@ -306,8 +306,9 @@ function rasterize(points, triangles, width, height, frame, count = 0) {
   return depth;
 }
 
-function createTreeView(canvas, flowers, toggle, rotation, leaves) {
+function createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let threeD = mode === "3d";
   let tree, model, drag, frame, picking, target, drawnAngle, blooming, turning;
   let angle = 0, windTime = 0, lastDraw = 0, nextWind = 0;
 
@@ -383,8 +384,13 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
     drag = turning = null;
     canvas.style.cursor = "";
     angle = 0;
-    model = rotation.hidden ? null : modelBonsai(tree);
-    leaves.hidden = !!model;
+    model = threeD ? modelBonsai(tree) : null;
+    rotation.hidden = !threeD;
+    leaves.hidden = threeD;
+    toggle.setAttribute("aria-checked", String(threeD));
+    canvas.classList.toggle("rotatable", threeD);
+    if (threeD) canvas.tabIndex = 0;
+    else canvas.removeAttribute("tabindex");
     const holder = {
       jade: "a teal ceramic pot",
       terracotta: "a rectangular terracotta tray",
@@ -402,12 +408,9 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
   }
 
   toggle.onclick = () => {
-    rotation.hidden = !rotation.hidden;
-    toggle.setAttribute("aria-checked", String(!rotation.hidden));
-    canvas.classList.toggle("rotatable", !rotation.hidden);
-    if (rotation.hidden) canvas.removeAttribute("tabindex");
-    else canvas.tabIndex = 0;
+    threeD = !threeD;
     reset();
+    onChange?.();
     const selected = flowers.querySelector("[aria-current]") ?? flowers.querySelector(".mine");
     if (selected) reveal(Array.from(flowers.children).indexOf(selected));
   };
@@ -498,5 +501,5 @@ function createTreeView(canvas, flowers, toggle, rotation, leaves) {
     tree.holder = holder;
     reset();
   }
-  return { render, reveal };
+  return { render, reveal, get threeD() { return threeD; } };
 }

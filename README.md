@@ -98,7 +98,7 @@ local storage and a sample tree without a key.
 
 Each tree you create gets its own key. To replace a lost or leaked key,
 the server operator uses the 32-character `TREE_ID` after `?tree=` in
-that tree’s link. Leave out any `&number=` suffix.
+that tree’s link. Leave out any `&number=` or `&view=` suffix.
 
 ```sh
 pnpm start rotate-tree-key TREE_ID
@@ -113,10 +113,14 @@ then, that tree is read-only.
 
 ## View the tree
 
-Switch on **3D view** to turn the tree. Drag left or right, use the buttons
-beside the pot, or focus the tree and use the arrow keys. Press **Home**
-to face the front again. Turn the tree to find flowers hidden by leaves
-and branches, or switch back to 2D to see all the flowers at once.
+Trees open in 2D by default. To share a tree in 3D, switch on **3D view**
+and copy the address, or add `&view=3d` to the tree link. Switching back
+to 2D removes the `view` parameter.
+
+In 3D, drag left or right or use the buttons beside the pot to turn the
+tree. With the tree focused, use the arrow keys to turn it and press
+**Home** to face the front again. Turn the tree to find flowers hidden
+by leaves and branches, or switch back to 2D to see all the flowers at once.
 
 ## Deploy one binary
 

@@ -122,7 +122,7 @@ test("petals ruffle as a 3D flower opens and its center stays put", () => {
   }
 });
 
-function interactiveView() {
+function interactiveView(mode = "3d", onChange) {
   const app = preview();
   const frames = new Set(), angles = [], times = [];
   const motion = { matches: false };
@@ -149,10 +149,11 @@ function interactiveView() {
     setAttribute() {}, setPointerCapture() {},
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 720 }),
   };
-  const right = {}, toggle = { setAttribute() {} };
-  const rotation = { hidden: false, querySelector: id => id === "#rotate-right" ? right : {} };
+  const right = {}, toggle = { setAttribute(name, value) { this[name] = value; } };
+  const rotation = { hidden: true, querySelector: id => id === "#rotate-right" ? right : {} };
   const flowers = { children: [], childElementCount: 0, querySelector: () => null };
-  const view = app.createTreeView(canvas, flowers, toggle, rotation, {});
+  const leaves = {};
+  const view = app.createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange);
   view.render(42);
   function step(now) {
     assert.equal(frames.size, 1);
@@ -160,8 +161,33 @@ function interactiveView() {
     frames.clear();
     callback(now);
   }
-  return { angles, canvas, doc, frames, motion, right, step, times, toggle };
+  return { angles, canvas, doc, frames, leaves, motion, right, rotation, step, times, toggle, view };
 }
+
+test("only view=3d starts in 3D and the switch keeps its state across trees", () => {
+  for (const mode of [null, "2d", "unknown"]) {
+    const { angles, toggle, rotation, leaves } = interactiveView(mode);
+    assert.equal(angles.length, 0);
+    assert.equal(toggle["aria-checked"], "false");
+    assert.equal(rotation.hidden, true);
+    assert.equal(leaves.hidden, false);
+  }
+
+  const changes = [];
+  const { angles, canvas, toggle, rotation, leaves, view } = interactiveView("3d", () => changes.push(view.threeD));
+  assert.deepEqual(angles, [0]);
+  assert.equal(toggle["aria-checked"], "true");
+  assert.equal(rotation.hidden, false);
+  assert.equal(leaves.hidden, true);
+  assert.equal(canvas.tabIndex, 0);
+  toggle.onclick();
+  view.render(43);
+  assert.equal(rotation.hidden, true);
+  toggle.onclick();
+  view.render(44);
+  assert.equal(rotation.hidden, false);
+  assert.deepEqual(changes, [false, true]);
+});
 
 test("wind runs only in a visible 3D view with motion enabled", () => {
   const { angles, doc, frames, motion, right, step, times, toggle } = interactiveView();

@@ -1,12 +1,13 @@
 const get = id => document.getElementById(id);
 const warnStorage = () => { get("storage-warning").hidden = false; };
 const localPreview = location.protocol === "file:";
+const params = new URLSearchParams(location.search);
 const garden = loadGarden(warnStorage, localPreview);
 const database = !localPreview && openTreeDatabase().catch(warnStorage);
 let shared, currentTree;
 const view = createTreeView(
   document.querySelector("main .bonsai"), get("flowers"), get("view-3d"), get("rotation"),
-  get("leaves"),
+  get("leaves"), params.get("view"), updateUrl,
 );
 const reader = createReader(view);
 const plant = get("plant");
@@ -19,6 +20,17 @@ const { message, accessKey } = messageForm.elements;
 const haiku = get("haiku");
 const haikuCounts = get("haiku-counts");
 const messagePlaceholder = message.placeholder;
+
+function linkWithView(path) {
+  const url = new URL(path, location.origin);
+  if (view.threeD) url.searchParams.set("view", "3d");
+  else url.searchParams.delete("view");
+  return url.href;
+}
+
+function updateUrl(path = location.href) {
+  if (!localPreview) history.replaceState(null, "", linkWithView(path));
+}
 
 function nameOf(tree) {
   const name = tree.number === 1 ? tree.title : `${tree.title} · ${tree.number}`;
@@ -59,10 +71,8 @@ function showTree(tree, posted) {
   currentTree = tree;
   if (tree.id) rememberTree(garden, tree);
   saveGarden(garden, warnStorage);
-  if (!localPreview) {
-    const number = tree.number > 1 ? `&number=${tree.number}` : "";
-    history.replaceState(null, "", tree.id ? `/?tree=${tree.id}${number}` : "/");
-  }
+  const number = tree.number > 1 ? `&number=${tree.number}` : "";
+  updateUrl(tree.id ? `/?tree=${tree.id}${number}` : "/");
   const count = tree.messages.length;
   document.title = `${nameOf(tree)} · Bonsai`;
   get("title").textContent = nameOf(tree);
@@ -269,7 +279,7 @@ plantForm.onsubmit = async event => {
     }
     if (response.status !== 201) throw new Error("Tree creation failed");
     const { accessKey } = await response.json();
-    get("public-link").textContent = new URL(response.headers.get("Location"), location.origin).href;
+    get("public-link").textContent = linkWithView(response.headers.get("Location"));
     get("private-key").textContent = accessKey;
     plant.close();
     created.showModal();
@@ -461,7 +471,6 @@ async function start() {
     if (shared?.controller) connect();
   });
 
-  const params = new URLSearchParams(location.search);
   if (!params.has("tree") && !garden.trees.length) await refreshBookmarks();
   if (navigator.onLine) checkCreation();
   get("my-trees").hidden = !garden.trees.length;
