@@ -41,10 +41,10 @@ You can mix any background and holder.
 pnpm start create-tree "Christmas Wishes" --background noel --holder cranberry
 ```
 
-Everyone opening the link sees the same theme and holder. In 3D, the app
-uses the tree’s seed to draw the scenery. The view stays fixed as you turn
-the tree, while clouds and water move gently. The 2D view, creation preview,
-prints and downloaded keepsakes use the original background artwork.
+Everyone opening the link sees the same theme and holder. In
+[3D](#view-the-tree), the tree’s seed shapes a whole valley that turns with
+the tree. The 2D view, creation preview, prints and downloaded keepsakes use
+the original background artwork.
 When a tree fills up, the next tree keeps both choices.
 
 Share the public link with readers. Send the key separately to contributors.
@@ -115,14 +115,27 @@ then, that tree is read-only.
 
 ## View the tree
 
-Trees open in 2D by default. To share a tree in 3D, switch on **3D view**
-and copy the address, or add `&view=3d` to the tree link. Switching back
-to 2D removes the `view` parameter.
+Trees open in 2D by default, as a painting. Switch on **3D view** to step
+into it. The scenery comes to life around the tree, which now stands on a
+rock in the middle of a lake. Switching back returns to the painting.
+Press the switch at any time, even halfway through the move.
+
+To share a tree in 3D, copy the address while the switch is on, or add
+`&view=3d` to the tree link. Switching back to 2D removes the `view`
+parameter.
 
 In 3D, drag left or right or use the buttons beside the pot to turn the
 tree. With the tree focused, use the arrow keys to turn it and press
-**Home** to face the front again. Turn the tree to find flowers hidden
-by leaves and branches, or switch back to 2D to see all the flowers at once.
+**Home** to face the front again. Turning the tree moves you around the
+lake, and the sun, mist, shadows and reflections reach the tree and the
+land alike. Turn the tree to find flowers hidden by leaves and branches, or
+switch back to 2D to see all the flowers at once.
+
+3D needs a browser and graphics hardware that support WebGPU, over HTTPS or
+on localhost. The switch stays hidden everywhere else, and 3D links open in
+2D. If the graphics device stops responding, the tree returns to 2D and you
+can switch **3D view** back on. The app lowers the resolution on slower
+devices to keep the scene moving.
 
 ## Deploy one binary
 

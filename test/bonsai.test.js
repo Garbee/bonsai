@@ -13,7 +13,7 @@ function preview(saved = null) {
       setItem: (_, json) => { saved = json; },
     },
   });
-  for (const file of ["bonsai.js", "holders.js", "model.js", "scenery.js", "view.js", "garden.js"]) {
+  for (const file of ["bonsai.js", "holders.js", "model.js", "props.js", "world.js", "view.js", "garden.js"]) {
     runInContext(readFileSync(new URL(`../web/${file}`, import.meta.url), "utf8"), context);
   }
   return context;
@@ -76,307 +76,391 @@ test("3D blossom shapes vary by tree seed and message position", () => {
   assert.deepEqual(blossomSizes(42), sizes);
 });
 
-function render(drawModel, model, angle, count, grown, bloom, time) {
-  let pixels;
-  const context = {
-    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    putImageData: image => { pixels = image.data; },
-  };
-  const canvas = { width: 200, height: 160, getContext: () => context };
-  const { hits, visible } = drawModel(canvas, model, angle, count, grown, bloom, undefined, time);
-  return { pixels, hits, visible };
-}
-
-test("wind rustles the 3D canopy and updates petal hits without moving the pot", () => {
-  const { generateBonsai, modelBonsai, drawModel } = preview();
-  const model = modelBonsai(generateBonsai(42));
-  const at = time => render(drawModel, model, 0, 12, 12, 1, time);
-  const first = at(0);
-  const gust = at(.4);
-  const canopyEnd = 110 * 200 * 4;
-  assert.notDeepEqual(first.pixels.slice(0, canopyEnd), gust.pixels.slice(0, canopyEnd));
-  assert.deepEqual(first.pixels.slice(canopyEnd), gust.pixels.slice(canopyEnd));
-  assert.notDeepEqual(first.hits, gust.hits);
-  for (let id = 1; id <= 12; id++) {
-    assert.equal(gust.hits.filter(hit => hit === id).length, gust.visible[id]);
-  }
-  assert.deepEqual(at(0), first);
-});
-
-test("petals ruffle as a 3D flower opens and its center stays put", () => {
-  const { generateBonsai, modelBonsai, drawModel, treeCamera } = preview();
-  const model = modelBonsai(generateBonsai(42));
-  // Isolate the flower so moving leaves can't account for a changed outline.
-  model.triangles = model.triangles.filter(i => model.vertices[i].flower === 1);
-  const at = (time, bloom) => render(drawModel, model, 0, 1, 0, bloom, time);
-  const { x, y } = treeCamera(0)(model.flowers[0]);
-  const center = Math.round(x / 5) + Math.round(y / 5) * 200;
-  const heart = frame => frame.pixels.slice(center * 4, center * 4 + 4);
-  assert.equal(at(.4, 0).visible[1], 0);
-  for (const bloom of [.5, 1]) {
-    const first = at(0, bloom), gust = at(.4, bloom);
-    assert.notDeepEqual(first.hits, gust.hits);
-    assert.equal(first.hits[center], 1);
-    assert.equal(gust.hits[center], 1);
-    assert.deepEqual(heart(first), heart(gust));
-  }
-});
-
-function interactiveView(mode = "3d", onChange) {
+// Stand in for the GPU. Tests decide whether it opens and when it's lost.
+function interactiveView(mode = "3d", { opens = true, gpu = true } = {}) {
   const app = preview();
-  const frames = new Set(), angles = [], times = [];
-  const background = { hidden: true, dataset: { background: "valley" } };
-  const scene = { hidden: true, clientWidth: 1200, clientHeight: 900, builds: [], draws: [] };
+  const frames = new Set(), draws = [], paintings = [], changes = [];
   const motion = { matches: false };
-  const doc = { hidden: false, addEventListener(name, callback) { this[name] = callback; } };
+  const body = {
+    style: { setProperty(name, value) { this[name] = value; } },
+    classList: { toggle(name, on) { body[name] = on; } },
+  };
+  const doc = { hidden: false, body, addEventListener(name, callback) { this[name] = callback; } };
   Object.assign(app, {
     performance: { now: () => 0 },
     matchMedia: () => motion,
     requestAnimationFrame: callback => { frames.add(callback); return callback; },
     cancelAnimationFrame: callback => frames.delete(callback),
+    addEventListener: (name, callback) => { app[name] = callback; },
     ResizeObserver: class {
-      constructor(resize) { scene.resize = resize; }
-      observe(canvas) { assert.equal(canvas, scene); }
+      constructor(resize) { this.resize = resize; }
+      observe(target) { target.resize = this.resize; }
     },
-    buildScenery(canvas, seed, theme) {
-      scene.builds.push([seed, theme, canvas.width, canvas.height]);
-      return time => scene.draws.push(time);
-    },
-    devicePixelRatio: 1,
-    modelBonsai: () => ({ foot: [{ x: 500, y: 750, z: 0 }], flowers: [] }),
-    modelTarget: () => ({}),
-    drawBonsai() {},
-    drawModel: ({ width, height }, _, angle, count, grown, bloom, target, time) => {
-      assert.deepEqual([width, height], [2000, 1600]);
-      angles.push(angle);
-      times.push(time);
-      return { hits: [], visible: [] };
-    },
+    drawBonsai: (canvas, tree) => paintings.push(tree.seed),
   });
   const canvas = {
-    width: 2000, height: 1600, clientWidth: 900, style: {},
-    ownerDocument: doc, classList: { toggle() {} }, removeAttribute() {},
-    parentElement: { style: { setProperty() {} } },
+    clientWidth: 900, style: {}, ownerDocument: doc,
+    classList: { toggle(name, on) { canvas[name] = on; } },
     setAttribute() {}, setPointerCapture() {},
+    removeAttribute(name) { if (name === "tabindex") delete canvas.tabIndex; },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 720 }),
   };
-  const right = {}, toggle = { setAttribute(name, value) { this[name] = value; } };
-  const rotation = { hidden: true, querySelector: id => id === "#rotate-right" ? right : {} };
-  const flowers = { children: [], childElementCount: 0, querySelector: () => null };
-  const leaves = {};
-  const scenery = app.createScenery(scene, background);
-  const view = app.createTreeView(canvas, flowers, toggle, rotation, leaves, mode, onChange, scenery);
+  const toggle = { hidden: true, setAttribute(name, value) { this[name] = value; } };
+  const left = {}, right = {};
+  const rotation = { querySelector: id => id === "#rotate-right" ? right : left };
+  const buttons = Array.from({ length: 3 }, () => ({ hidden: false, style: {} }));
+  const flowers = { children: buttons, childElementCount: buttons.length, querySelector: () => null };
+  const world = gpu && {
+    supported: Promise.resolve(true), hides: 0, visible: [0, 900, 900, 900],
+    open: () => Promise.resolve(opens),
+    settled: () => Promise.resolve(),
+    draw(frame) {
+      draws.push({ ...frame, depth: body.style["--depth"] ?? 0 });
+      return { hits: new Uint8Array(512 * 410), visible: this.visible, width: 512, height: 410 };
+    },
+    hide() { this.hides++; },
+  };
+  const view = app.createTreeView(canvas, flowers, toggle, rotation, {}, mode, () => changes.push(view.threeD), world || undefined);
   view.render(42);
+  let clock = 0;
   function step(now) {
     assert.equal(frames.size, 1);
     const [callback] = frames;
     frames.clear();
+    clock = now;
     callback(now);
   }
-  return { angles, background, canvas, doc, frames, leaves, motion, right, rotation, scene, step, times, toggle, view };
+  return {
+    app, body, buttons, canvas, changes, doc, draws, flowers, frames, motion, paintings, right, rotation, step, toggle, view, world,
+    depth: () => body.style["--depth"] ?? 0,
+    // Run every frame until the view reaches the side the switch shows.
+    async arrive() {
+      await settle();
+      const side = Number(view.threeD);
+      do step(clock + 50); while (body.style["--depth"] !== side);
+      return clock;
+    },
+  };
 }
+const settle = () => new Promise(resolve => setImmediate(resolve));
 
-test("only 3D draws scenery, reusing the same landscape for wind, turns and messages", () => {
-  const { background, scene, right, step, times, toggle, view } = interactiveView("2d");
-  assert.equal(background.hidden, false);
-  assert.equal(scene.hidden, true);
-  assert.equal(scene.builds.length, 0);
-  toggle.onclick();
-  assert.equal(background.hidden, true);
-  assert.equal(scene.hidden, false);
-  step(100);
-  right.onclick();
-  step(250);
-  view.render(42);
-  assert.deepEqual(scene.draws, [...new Set(times)]);
-  assert.deepEqual(scene.builds, [[42, "valley", 1200, 900]]);
-  background.dataset.background = "moonrise";
-  view.render(42);
-  view.render(43);
-  assert.deepEqual(scene.builds.slice(1), [[42, "moonrise", 1200, 900], [43, "moonrise", 1200, 900]]);
-  toggle.onclick();
-  scene.resize();
-  assert.equal(scene.hidden, true);
-  assert.equal(background.hidden, false);
-  assert.equal(background.dataset.background, "moonrise");
-  assert.equal(scene.builds.length, 3);
-});
-
-test("turning the plant leaves a still landscape untouched, even after the wind stops", () => {
-  const { angles, frames, motion, right, scene, step } = interactiveView();
-  step(100);
-  const still = scene.draws.at(-1);
-  assert.ok(still > 0);
-  motion.matches = true;
-  motion.onchange();
-  right.onclick();
-  step(120);
-  assert.notEqual(angles.at(-1), 0);
-  assert.deepEqual(scene.draws, [0, still]);
-  scene.clientWidth = 390;
-  scene.clientHeight = 844;
-  scene.resize();
-  scene.resize();
-  assert.deepEqual(scene.builds.slice(1), [[42, "valley", 390, 844]]);
-  assert.deepEqual(scene.draws, [0, still, still]);
-  assert.equal(frames.size, 0);
-});
-
-test("only view=3d starts in 3D and the switch keeps its state across trees", () => {
+test("only view=3d starts in 3D and the switch keeps its state across trees", async () => {
   for (const mode of [null, "2d", "unknown"]) {
-    const { angles, toggle, rotation, leaves } = interactiveView(mode);
-    assert.equal(angles.length, 0);
+    const { draws, toggle, rotation, view } = interactiveView(mode);
+    await settle();
+    assert.equal(draws.length, 0);
+    assert.equal(view.threeD, false);
+    assert.equal(toggle.hidden, false);
     assert.equal(toggle["aria-checked"], "false");
     assert.equal(rotation.hidden, true);
-    assert.equal(leaves.hidden, false);
   }
 
-  const changes = [];
-  const { angles, canvas, toggle, rotation, leaves, view } = interactiveView("3d", () => changes.push(view.threeD));
-  assert.deepEqual(angles, [0]);
+  const { arrive, canvas, changes, draws, paintings, toggle, rotation, view } = interactiveView();
   assert.equal(toggle["aria-checked"], "true");
+  assert.equal(toggle["aria-busy"], "true");
+  await arrive();
+  assert.equal(toggle["aria-busy"], "false");
   assert.equal(rotation.hidden, false);
-  assert.equal(leaves.hidden, true);
   assert.equal(canvas.tabIndex, 0);
-  toggle.onclick();
   view.render(43);
-  assert.equal(rotation.hidden, true);
+  assert.equal(draws.at(-1).tree.seed, 43);
   toggle.onclick();
+  await arrive();
+  assert.equal(rotation.hidden, true);
+  assert.equal(canvas.tabIndex, undefined);
   view.render(44);
-  assert.equal(rotation.hidden, false);
+  toggle.onclick();
+  await arrive();
+  assert.equal(draws.at(-1).tree.seed, 44);
+  assert.deepEqual(paintings, [42, 43, 44]);
   assert.deepEqual(changes, [false, true]);
 });
 
-test("wind runs only in a visible 3D view with motion enabled", () => {
-  const { angles, doc, frames, motion, right, step, times, toggle } = interactiveView();
+test("the camera sets out from the painting and moves in without a jump", async () => {
+  const { app, arrive, body, draws, toggle } = interactiveView("2d");
+  toggle.onclick();
+  await arrive();
+  const [painting, valley] = ["paintingLens", "worldLens"].map(name => runInContext(name, app));
+  // The first frame waits out of sight while the GPU catches up.
+  assert.equal(draws[0].depth, 0);
+  assert.ok(Math.abs(draws[0].lens.reach - painting.reach) < 1e-6);
+  assert.ok(Math.abs(draws.at(-1).lens.reach - valley.reach) < 1e-6);
+  assert.equal(draws.at(-1).depth, 1);
+  assert.equal(body["in-valley"], true);
+  for (let i = 1; i < draws.length; i++) {
+    const step = draws[i].depth - draws[i - 1].depth;
+    assert.ok(step >= 0 && step < .06);
+    assert.ok(draws[i].lens.reach <= draws[i - 1].lens.reach);
+  }
+});
+
+test("the switch turns back halfway and closes the valley only under the painting", async () => {
+  const { arrive, body, depth, draws, frames, step, toggle, world } = interactiveView();
+  await settle();
+  step(0);
+  step(800);
+  const halfway = depth();
+  assert.ok(halfway > .3 && halfway < .8);
+  toggle.onclick();
+  step(800);
+  assert.equal(depth(), halfway);
+  step(850);
+  assert.ok(depth() < halfway);
+  assert.equal(world.hides, 0);
+  await arrive();
+  assert.equal(depth(), 0);
+  assert.equal(world.hides, 1);
+  assert.equal(body["in-valley"], false);
+  assert.equal(frames.size, 0);
+  const drawn = draws.length;
+  // A press during the wait cancels the crossing before anything is drawn.
+  toggle.onclick();
+  toggle.onclick();
+  await settle();
+  assert.equal(draws.length, drawn);
+});
+
+test("a turned tree faces the front again before its painting shows", async () => {
+  const { arrive, draws, right, step, toggle } = interactiveView();
+  const now = await arrive();
+  right.onclick();
+  step(now + 250);
+  assert.ok(draws.at(-1).angle > .5);
+  const turned = draws.length;
+  toggle.onclick();
+  await arrive();
+  const back = draws.slice(turned);
+  assert.ok(back.some(({ angle }) => angle > .1));
+  for (const { angle, depth } of back) if (depth < .5) assert.ok(Math.abs(angle) < 1e-9);
+});
+
+test("flower buttons follow the camera and hide behind leaves only in the valley", async () => {
+  const { app, arrive, buttons, step, toggle, view, world } = interactiveView("2d");
+  const at = ({ x, y }) => [x / 10 + "%", y / 8 + "%"];
+  const places = () => buttons.map(({ style }) => [style.left, style.top]);
+  const tree = app.generateBonsai(42);
+  const painted = Array.from(tree.flowers.slice(0, 3), at);
+  assert.deepEqual(places(), painted);
+  world.visible = [0, 900, 0, 900];
+  toggle.onclick();
+  await settle();
+  step(0);
+  step(300);
+  assert.deepEqual(places(), painted);
+  assert.ok(buttons.every(({ hidden }) => !hidden));
+  await arrive();
+  const project = app.treeCamera(0, app.lensAt(1));
+  const sites = Array.from(app.modelBonsai(tree).flowers.slice(0, 3), site => at(project(site)));
+  places().flat().forEach((place, i) => assert.ok(Math.abs(parseFloat(place) - parseFloat(sites.flat()[i])) < 1e-6));
+  assert.deepEqual(buttons.map(({ hidden }) => hidden), [false, true, false]);
+  // Paper gets the painting with every flower, whatever is on the screen.
+  app.beforeprint();
+  assert.deepEqual(places(), painted);
+  assert.ok(buttons.every(({ hidden }) => !hidden));
+  app.afterprint();
+  assert.equal(buttons[1].hidden, true);
+  assert.equal(view.threeD, true);
+});
+
+test("the tree turns to a covered flower once the view arrives", async () => {
+  const { arrive, buttons, draws, flowers, step, world } = interactiveView();
+  world.visible = [0, 900, 0, 900];
+  flowers.querySelector = selector => selector === "[aria-current]" ? buttons[1] : null;
+  const now = await arrive();
+  assert.ok(draws.every(({ angle }) => angle === 0));
+  step(now + 250);
+  assert.notEqual(draws.at(-1).angle, 0);
+});
+
+test("the painting stays when WebGPU is missing, fails or is lost", async () => {
+  const missing = interactiveView("3d", { gpu: false });
+  await settle();
+  assert.equal(missing.view.threeD, false);
+  assert.equal(missing.toggle.hidden, true);
+  assert.deepEqual(missing.paintings, [42]);
+
+  const failed = interactiveView("3d", { opens: false });
+  await settle();
+  assert.equal(failed.draws.length, 0);
+  assert.equal(failed.toggle["aria-checked"], "false");
+  assert.equal(failed.toggle["aria-busy"], "false");
+  assert.deepEqual(failed.changes, [false]);
+
+  const lost = interactiveView();
+  await lost.arrive();
+  lost.world.onlost();
+  assert.deepEqual(lost.changes, [false]);
+  assert.equal(lost.depth(), 0);
+  assert.equal(lost.frames.size, 0);
+  // Someone can try again.
+  lost.toggle.onclick();
+  await lost.arrive();
+  assert.equal(lost.depth(), 1);
+});
+
+test("reduced motion swaps the views at once and holds the scene still", async () => {
+  const { canvas, depth, draws, frames, motion, right, step, toggle } = interactiveView("2d");
+  motion.matches = true;
+  toggle.onclick();
+  await settle();
+  step(0);
+  assert.equal(depth(), 1);
+  assert.equal(draws.length, 2);
+  assert.equal(draws[1].time, undefined);
+  assert.equal(frames.size, 0);
+  right.onclick();
   step(10);
-  assert.equal(times.length, 1);
-  step(100);
-  assert.ok(times[1] > times[0]);
-  assert.deepEqual(angles, [0, 0]);
+  assert.equal(draws.length, 3);
+  canvas.resize();
+  assert.equal(draws.length, 4);
+  toggle.onclick();
+  step(20);
+  assert.equal(depth(), 0);
+  assert.equal(frames.size, 0);
+});
+
+test("wind runs only in a visible 3D view with motion enabled", async () => {
+  const { arrive, doc, draws, frames, motion, right, step, toggle } = interactiveView();
+  const now = await arrive();
+  const before = draws.at(-1).time;
+  step(now + 50);
+  assert.ok(draws.at(-1).time > before);
+  assert.equal(draws.at(-1).angle, 0);
   doc.hidden = true;
   doc.visibilitychange();
   assert.equal(frames.size, 0);
   doc.hidden = false;
   doc.visibilitychange();
-  step(200);
+  step(now + 100);
   motion.matches = true;
   motion.onchange();
   assert.equal(frames.size, 0);
   right.onclick();
-  step(210);
-  assert.equal(times.at(-1), undefined);
+  step(now + 110);
+  assert.equal(draws.at(-1).time, undefined);
   assert.equal(frames.size, 0);
   motion.matches = false;
   motion.onchange();
-  step(300);
-  assert.ok(times.at(-1) > 0);
+  step(now + 200);
+  assert.ok(draws.at(-1).time > 0);
   toggle.onclick();
+  await arrive();
   assert.equal(frames.size, 0);
 });
 
-test("button, keyboard and drag turns keep the original resolution on every frame", () => {
-  const { canvas, right, step, angles, frames } = interactiveView();
+test("the camera puts each flower under its button in any window", () => {
+  const app = preview();
+  const model = app.modelBonsai(app.generateBonsai(42));
+  const foot = Math.max(...model.foot.map(p => p.y));
+  for (const [width, height, box] of [
+    [1440, 900, { left: 410, top: 210, width: 620, height: 496 }],
+    [390, 844, { left: 16, top: 240, width: 358, height: 286.4 }],
+  ]) {
+    for (const [angle, near] of [[0, 0], [.4, .5], [.7, 1], [Math.PI, 1], [-2, 1]]) {
+      const lens = app.lensAt(near);
+      const project = app.treeCamera(angle, lens);
+      const m = app.viewMatrix(app.worldCamera(angle, box, width, height, foot, lens));
+      for (const { x, y, z } of model.flowers) {
+        const at = [(x - 500) / 1000, (foot - y) / 1000, z / 1000, 1];
+        const [cx, cy, , w] = [0, 1, 2, 3].map(row => at.reduce((sum, v, i) => sum + v * m[i * 4 + row], 0));
+        const button = project({ x, y, z });
+        assert.ok(Math.abs((cx / w + 1) / 2 * width - (box.left + button.x * box.width / 1000)) < .01);
+        assert.ok(Math.abs((1 - cy / w) / 2 * height - (box.top + button.y * box.height / 800)) < .01);
+      }
+    }
+  }
+});
+
+test("the GPU mesh keeps the shape and flower order of the 3D model", () => {
+  const { generateBonsai, modelBonsai, packTree } = preview();
+  const model = modelBonsai(generateBonsai(42));
+  const { rest, indices, ends } = packTree(model);
+  assert.deepEqual([...indices.slice(0, model.triangles.length)], [...model.triangles]);
+  assert.ok(rest.length >= model.vertices.length * 12);
+  model.vertices.forEach(({ x, y, z }, i) => {
+    assert.deepEqual([...rest.slice(i * 12, i * 12 + 3)], [x, y, z].map(Math.fround));
+    assert.ok(Math.abs(Math.hypot(...rest.slice(i * 12 + 4, i * 12 + 7)) - 1) < 1e-3);
+  });
+  // Unopened flowers sit past the end of what gets drawn.
+  assert.equal(ends.length, 26);
+  ends.forEach((end, count) => {
+    const flowers = new Set(Array.from(indices.slice(0, end), i => model.vertices[i].flower ?? 0));
+    assert.equal(Math.max(...flowers), count);
+  });
+});
+
+test("lanterns light Starlight's flowers from both sides of the tree", () => {
+  const { furnish } = preview();
+  const { lights, props } = furnish("starlight", 42, [1, 2, 3, 4]);
+  assert.equal(props.lantern.length, 2);
+  const [a, b] = lights.map(({ at: [x, , z] }) => ({ x, z }));
+  assert.ok(a.x * b.x + a.z * b.z < -.8 * Math.hypot(a.x, a.z) * Math.hypot(b.x, b.z));
+  assert.equal(furnish("valley", 42, [1, 2, 3, 4]).props.lantern.length, 1);
+});
+
+test("trees and buildings on the shore agree with the land in the shader", () => {
+  const app = preview();
+  const source = readFileSync(new URL("../web/shaders.js", import.meta.url), "utf8");
+  const [, formula] = source.match(/fn shoreline\(a: f32\)[^{]*{[^}]*return ([^;]+);/);
+  const shader = runInContext(`(a, [x, y, z, w]) => { const { sin } = Math, s = { x, y, z, w }; return ${formula}; }`, app);
+  for (let a = 0; a < 7; a += .37) {
+    const phases = [a, 2 * a, 1, 5 - a];
+    assert.ok(Math.abs(app.shoreline(a, phases) - shader(a, phases)) < 1e-9);
+  }
+});
+
+test("the painted and the 3D tree line up where one fades into the other", () => {
+  const { generateBonsai, modelBonsai, treeCamera, lensAt } = preview();
+  const project = treeCamera(0, lensAt(0));
+  for (const seed of [20, 42, 754]) {
+    const tree = generateBonsai(seed);
+    // Single flowers stand nearer or farther on their pads. Together they
+    // show whether the tree itself has moved.
+    const sites = modelBonsai(tree).flowers.map(project);
+    for (const axis of ["x", "y"]) {
+      const drift = sites.reduce((sum, site, i) => sum + site[axis] - tree.flowers[i][axis], 0) / sites.length;
+      assert.ok(Math.abs(drift) < 10);
+    }
+  }
+});
+
+test("button, keyboard and drag turns move the camera on every frame", async () => {
+  const { arrive, canvas, right, step, draws, frames } = interactiveView();
+  await arrive();
+  const angles = [];
+  const turn = now => { step(now); angles.push(draws.at(-1).angle); };
   right.onclick();
-  step(100);
-  step(250);
+  turn(100);
+  turn(250);
   canvas.onkeydown({ key: "ArrowLeft", preventDefault() {} });
-  step(100);
-  step(250);
+  turn(100);
+  turn(250);
   canvas.onpointerdown({ isPrimary: true, button: 0, pointerId: 1, clientX: 100, clientY: 50 });
   assert.equal(frames.size, 0);
   canvas.onpointermove({ pointerId: 1, clientX: 250 });
-  step(300);
+  turn(300);
   canvas.onlostpointercapture({ pointerId: 1 });
-  assert.ok(angles[1] > 0 && angles[1] < angles[2]);
-  assert.ok(angles[3] < angles[2] && angles[3] > angles[4]);
-  assert.ok(angles[5] > angles[4]);
-  step(400);
-  assert.equal(angles[6], angles[5]);
+  turn(400);
+  assert.ok(angles[0] > 0 && angles[0] < angles[1]);
+  assert.ok(angles[2] < angles[1] && angles[2] > angles[3]);
+  assert.ok(angles[4] > angles[3]);
+  assert.equal(angles[5], angles[4]);
 });
 
-test("a new 3D blossom grows from its site without shrinking earlier flowers", () => {
-  const { generateBonsai, modelBonsai, drawModel } = preview();
-  const model = modelBonsai(generateBonsai(42));
-  const before = render(drawModel, model, 0, 2);
-  const start = render(drawModel, model, 0, 3, 2, 0);
-  const halfway = render(drawModel, model, 0, 3, 2, .5);
-  const end = render(drawModel, model, 0, 3, 2, 1);
-  assert.deepEqual(start.pixels, before.pixels);
-  assert.ok(halfway.visible[3] > 0 && halfway.visible[3] < end.visible[3]);
-  assert.deepEqual(end, render(drawModel, model, 0, 3));
-});
-
-test("the 3D rendering changes with the viewing angle and repeats for the same seed", () => {
-  const { generateBonsai, modelBonsai, drawModel } = preview();
+test("each 3D holder has its own shape without moving the tree or its flowers", () => {
+  const { generateBonsai, modelBonsai } = preview();
   const tree = generateBonsai(42);
-  const model = modelBonsai(tree);
-  const front = render(drawModel, model, 0, 25);
-  assert.ok(front.pixels.some(value => value > 0));
-  assert.notDeepEqual(render(drawModel, model, Math.PI / 2, 25).pixels, front.pixels);
-  assert.deepEqual(render(drawModel, model, 0, 25), front);
-  assert.deepEqual(render(drawModel, modelBonsai(tree), 0, 25), front);
-});
-
-test("an overhanging branch casts shade but an unopened flower does not", () => {
-  const { drawModel } = preview();
-  const point = (x, y, z, flower = 0) => ({ x, y, z, r: 100, g: 100, b: 100, flower });
-  const patch = [point(460, 370, 0), point(540, 370, 0), point(500, 440, 0)];
-  const lit = render(drawModel, { vertices: patch, triangles: [0, 1, 2] }, 0, 0);
-  function withCover(flower) {
-    // The cover is above the patch in the camera, between it and the sun.
-    const cover = [point(200, 200, -50, flower), point(580, 200, -50, flower),
-      point(390, 200, 280, flower)];
-    return render(drawModel, { vertices: [...patch, ...cover], triangles: [0, 1, 2, 3, 4, 5] }, 0, 0);
-  }
-  const center = (81 * 200 + 100) * 4;
-  const shaded = withCover(0);
-  assert.equal(shaded.pixels[center + 3], 255);
-  assert.ok(shaded.pixels[center] < lit.pixels[center]);
-  assert.deepEqual(withCover(1), lit);
-});
-
-test("each 3D holder has its own silhouette without moving the tree or its flowers", () => {
-  const { generateBonsai, modelBonsai, drawModel, treeCamera } = preview();
-  const tree = generateBonsai(42);
-  const original = render(drawModel, modelBonsai(tree), 0, 25);
-  const silhouettes = new Set();
+  const original = modelBonsai(tree);
+  const shapes = new Set();
   const holders = ["jade", "terracotta", "porcelain", "cranberry", "holly", "frost"];
   for (const holder of holders) {
     const model = modelBonsai({ ...tree, holder });
-    for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
-      const foot = model.foot.map(treeCamera(angle));
-      assert.ok(Math.max(...foot.map(p => p.y)) < 800, `${holder} foot clipped at ${angle}`);
-    }
-    const { pixels, hits } = render(drawModel, model, 0, 25);
-    if (holder === "jade") assert.deepEqual(pixels, original.pixels);
-    assert.deepEqual(hits, original.hits);
-    const canopyEnd = 110 * 200 * 4;
-    assert.deepEqual(pixels.slice(0, canopyEnd), original.pixels.slice(0, canopyEnd));
-    const alpha = pixels.slice(canopyEnd).filter((_, i) => i % 4 === 3);
-    silhouettes.add(alpha.join(""));
+    assert.deepEqual(model.flowers, original.flowers);
+    const canopy = ({ vertices }) => vertices.filter(v => v.y < 590).map(({ x, y, z }) => [x, y, z]);
+    assert.deepEqual(canopy(model), canopy(original));
+    shapes.add(JSON.stringify(model.vertices.filter(v => v.y > 640).map(({ x, y, z, r }) => [x, y, z, r])));
   }
-  assert.equal(silhouettes.size, holders.length);
-});
-
-test("foliage hides both the petals and the click target until the tree turns", () => {
-  const { generateBonsai, modelBonsai, drawModel } = preview();
-  const model = modelBonsai(generateBonsai(42));
-  // The first two sites on this tree face opposite sides of the canopy.
-  const front = render(drawModel, model, 0, 2);
-  const side = render(drawModel, model, Math.PI / 2, 2);
-  const back = render(drawModel, model, Math.PI, 2);
-  assert.deepEqual(front.pixels, render(drawModel, model, 0, 1).pixels);
-  assert.deepEqual(render(drawModel, model, Math.PI, 1).pixels, render(drawModel, model, Math.PI, 0).pixels);
-  assert.equal(front.visible[2], 0);
-  assert.equal(back.visible[1], 0);
-  assert.ok(front.visible[1] > side.visible[1] && side.visible[1] > 0);
-  assert.ok(back.visible[2] > side.visible[2] && side.visible[2] > 0);
-  for (const { hits, visible } of [front, side, back]) {
-    for (const id of [1, 2]) {
-      assert.equal(hits.filter(hit => hit === id).length, visible[id]);
-    }
-  }
+  assert.equal(shapes.size, holders.length);
 });
 
 test("the offline sample, manual creation and rollover each draw a seed exactly once", () => {

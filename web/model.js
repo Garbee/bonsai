@@ -29,7 +29,7 @@ function modelBonsai(tree) {
         const dx = Math.cos(angle) * radius, dz = Math.sin(angle) * radius;
         const r = dy === 1 || dy === -1 ? 1 : random(.87, 1.13);
         const surface = {
-          normal: unit(dx, dy, dz), grain: stone ? .46 : .68,
+          grain: stone ? .46 : .68,
           u: x + (dx + dy) * rx, v: z + (dy + dz) * ry,
         };
         vertex(x + rx * dx * r, y + ry * dy * r, z + rz * dz * r,
@@ -93,12 +93,10 @@ function modelBonsai(tree) {
         const x = Math.cos(j * turn / count), z = Math.sin(j * turn / count);
         // A superellipse gives the clay tray flat sides and rounded corners.
         const r = rectangular ? radius / (x ** 6 + z ** 6) ** (1 / 6) : radius;
-        const normal = ground ? unit(x * .2, -1, z * .3)
-          : rectangular ? unit(x ** 5, 0, z ** 5 / .65) : unit(x, 0, z / .65);
         const u = r * x, v = r * z * .65;
         const height = ground && r ? y + random(-3, 3) : y;
         vertex(500 + u, height, v, color, light, {
-          normal, gloss, grain: ground ? .72 : rectangular ? .13 : .08,
+          gloss, grain: ground ? .72 : rectangular ? .13 : .08,
           u: ground ? u * 1.6 : j * 16, v: ground ? v * 1.6 : y * 1.8,
         });
         if (!i) foot.push(vertices.at(-1));
@@ -109,7 +107,7 @@ function modelBonsai(tree) {
       wrapPattern(festive, (color, points) => {
         const start = vertices.length;
         for (const { x, y, z } of points) {
-          vertex(500 + x, 675 + y, z * .65, color, 1.07, { normal: unit(x, 0, z / .65), gloss: .6 });
+          vertex(500 + x, 675 + y, z * .65, color, 1.07, { gloss: .6 });
         }
         for (let i = 2; i < points.length; i++) triangles.push(start, start + i - 1, start + i);
       });
@@ -151,7 +149,7 @@ function modelBonsai(tree) {
         const radius = p.r * (.7 + .3 * grain[j] + .074 * ridge) * random(.97, 1.03);
         vertex(p.x + radius * x, p.y + radius * y, p.z + radius * z,
           [126, 88, 62], grain[j] * (1 + .16 * ridge) * random(.88, 1.12), {
-            normal: { x, y, z }, grain: .67, u: 256 * j / count, v: distance * .24,
+            bark: true, grain: .67, u: 256 * j / count, v: distance * .24,
           });
       }
       if (i) band(start, count);

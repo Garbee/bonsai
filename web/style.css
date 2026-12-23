@@ -27,7 +27,7 @@ button {
   border-radius: 100px;
   transition: background .2s, transform .2s, box-shadow .2s;
 }
-button:focus-visible, .rotatable:focus-visible, input:focus, textarea:focus {
+button:focus-visible, .tree:has(.rotatable:focus-visible), input:focus, textarea:focus {
   outline: 3px solid #a26a32;
   outline-offset: 4px;
 }
@@ -41,16 +41,53 @@ button svg {
   stroke-linejoin: round;
 }
 
-.scene, #scenery {
+.scene, #world {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
 }
-#scenery { width: 100%; height: 100%; pointer-events: none; }
+/* The 3D switch moves --depth from the painting, at 0, to the valley, at 1.
+   The valley first comes up behind the painted tree. Then the paint fades to
+   show the same tree standing there, and the camera moves in. */
+body {
+  --depth: 0;
+  --painted: calc(1.9 - 3.1 * var(--depth));
+}
+#world {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: calc(3.4 * var(--depth));
+}
+main .tree::before, main .tree::after, main .bonsai, #leaves, .petals, .flower::before {
+  opacity: var(--painted);
+}
+#rotation { opacity: calc(2 * var(--depth) - 1); }
+/* Paper gets the painting, whatever is on the screen. */
 @media print {
-  #scenery { display: none; }
-  #landscape { display: block; print-color-adjust: exact; }
+  body { --depth: 0 !important; }
+  #landscape { print-color-adjust: exact; }
+}
+/* The valley fills the page. Keep the title dark against a bright sky and
+   light against the night, and lift the notes off the water. */
+@media screen {
+  .in-valley { --halo: 0 0 14px #fff6e4b8, 0 0 3px #fff6e4a6; }
+  .in-valley:has([data-tone="dark"]) {
+    --halo: 0 1px 14px #0c1533b3;
+    :is(.brand, nav, .heading, .progress) { color: #f7f3e6; }
+    .brand img { filter: brightness(0) invert(.95); }
+    nav button:hover { color: #cfe8d5; }
+    [aria-checked="true"] .track { background: #5a9c79; }
+    nav .outline { border-color: #dfe6d880; }
+    nav .outline:hover { background: #ffffff1f; }
+  }
+  .in-valley :is(header, .heading) { text-shadow: var(--halo); }
+  .brand, .brand img, nav, header, .heading, .progress, #hint { transition: color .5s, filter .5s, text-shadow .5s; }
+  .in-valley :is(#hint, .siblings button) {
+    color: #fffaf0;
+    text-shadow: 0 1px 3px #10231fd9, 0 0 14px #10231fb3;
+  }
 }
 .scene::before {
   content: "";
@@ -251,29 +288,16 @@ h1, h2 {
 .flower { pointer-events: auto; }
 .petals { overflow: hidden; }
 .rotatable {
+  outline: none;
   touch-action: pan-y pinch-zoom;
   cursor: grab;
   user-select: none;
 }
 .rotatable:active { cursor: grabbing; }
-.tree:has(.rotatable)::before {
-  bottom: calc(var(--foot-bottom) - 4%);
-  width: calc(38% + var(--foot-width));
-  left: calc(31% - var(--foot-width) / 2);
-}
-.tree:has(.rotatable)::after {
-  bottom: calc(var(--foot-bottom) - 1.8%);
-  width: calc(12% + var(--foot-width));
-  left: calc(44% - var(--foot-width) / 2);
-  height: 6%;
-  background: radial-gradient(ellipse, #271b10a6 12%, #43352464 39%, transparent 71%);
-}
 .rotatable + .crown .flower {
-  width: 6.8%;
   pointer-events: none;
   animation: none;
 }
-.rotatable + .crown .flower::before { display: none; }
 /* Keep the location marked if another branch still covers the selected
    blossom. The mesh remains the only pointer target in 3D. */
 .rotatable + .crown .flower[hidden]:is([aria-current], .mine) {
@@ -294,7 +318,7 @@ h1, h2 {
 .flower {
   position: absolute;
   translate: -50% -50%;
-  width: 7.5%;
+  width: calc(7.5% - .7% * var(--depth));
   min-width: 24px;
   aspect-ratio: 1;
   filter: drop-shadow(0 2px 1px #542e2477);
@@ -331,6 +355,9 @@ h1, h2 {
   12% { transform: translate(3em, 4em) rotate(145deg); }
   26%, 100% { opacity: 0; transform: translate(1em, 10em) rotate(340deg); }
 }
+@keyframes waiting {
+  to { opacity: .45; }
+}
 @keyframes sunlight {
   from { opacity: .08; }
   to { opacity: .35; }
@@ -338,6 +365,7 @@ h1, h2 {
 @media (prefers-reduced-motion: no-preference) {
   .bloom { animation: bloom .6s ease-out; }
   .track::before { transition: transform .2s; }
+  [aria-busy="true"] .track::before { animation: waiting .6s .3s ease-in-out alternate infinite; }
   #leaves { animation: breeze 9s ease-in-out infinite; }
   :where(.tree:has(.flower)) .petals i {
     position: absolute;
@@ -728,6 +756,7 @@ main:has(#read:not([hidden])) { justify-content: space-evenly; }
   nav { gap: 15px; }
   nav button { font-size: 14px; min-height: 40px; }
   #my-trees svg { display: none; }
+  nav button { white-space: nowrap; }
   .outline { padding: 0 12px 0 9px; gap: 3px; }
   .outline svg { width: 18px; }
   h1 { font-size: clamp(37px, 10.8vw, 56px); }
@@ -789,7 +818,6 @@ main:has(#read:not([hidden])) { justify-content: space-evenly; }
   .progress::before, .progress::after, #landscape > * { display: none; }
   .actions { align-self: start; }
   #landscape::before { opacity: .5; }
-  #scenery { mask-image: linear-gradient(to right, #0004 36%, black 64%); }
   main:has(#read:not([hidden])) { display: flex; padding: 65px 0 14px; gap: 8px; }
   main:has(#read:not([hidden])) .heading { display: none; }
   .stage:has(#read:not([hidden])) .tree { width: min(45vw, 94svh); }

@@ -11,8 +11,9 @@
   <script defer src="holders.js"></script>
   <script defer src="draw.js"></script>
   <script defer src="model.js"></script>
-  <script defer src="raster.js"></script>
-  <script defer src="scenery.js"></script>
+  <script defer src="props.js"></script>
+  <script defer src="shaders.js"></script>
+  <script defer src="world.js"></script>
   <script defer src="view.js"></script>
   <script defer src="garden.js"></script>
   <script defer src="sync.js"></script>
@@ -22,13 +23,13 @@
   <script defer src="tree.js"></script>
 </head>
 <body>
-  <canvas id="scenery" aria-hidden="true" hidden></canvas>
   <div id="landscape" class="scene" data-background="valley" aria-hidden="true" hidden>
     <div class="sun"></div>
     <svg class="birds" viewBox="0 0 150 92" fill="currentColor">
       <path d="M4 35q12-1 19 7 9-7 19-5-12 2-19 9Q16 38 4 35Zm42-13q11-4 17 1 4-8 15-10-9 5-14 14-7-5-18-5Zm-7 43q7-3 13 1 6-6 11-6-7 4-10 9-7-4-14-4Zm57-23q9 0 13 5 3-4 11-4-7 2-11 7-4-5-13-8Z"/>
     </svg>
   </div>
+  <canvas id="world" aria-hidden="true" hidden></canvas>
 
   <header>
     <div class="brand"><img src="mark.svg" alt="" width="48" height="42">Bonsai</div>

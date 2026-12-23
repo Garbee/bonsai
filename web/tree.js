@@ -7,7 +7,8 @@ const database = !localPreview && openTreeDatabase().catch(warnStorage);
 let shared, currentTree;
 const view = createTreeView(
   document.querySelector("main .bonsai"), get("flowers"), get("view-3d"), get("rotation"),
-  get("leaves"), params.get("view"), updateUrl, createScenery(get("scenery"), get("landscape")),
+  get("leaves"), params.get("view"), updateUrl,
+  navigator.gpu && createWorld(get("world"), get("landscape")),
 );
 const reader = createReader(view);
 const plant = get("plant");
@@ -30,6 +31,11 @@ function linkWithView(path) {
 
 function updateUrl(path = location.href) {
   if (!localPreview) history.replaceState(null, "", linkWithView(path));
+}
+
+function showLandscape(background) {
+  get("landscape").dataset.background = background ?? "valley";
+  get("landscape").hidden = false;
 }
 
 function nameOf(tree) {
@@ -80,7 +86,7 @@ function showTree(tree, posted) {
   document.querySelector(".progress").hidden = false;
   get("count").textContent = `${count} of ${tree.limit} ${tree.limit === 1 ? "flower" : "flowers"}`;
   updateActions(tree);
-  get("landscape").dataset.background = tree.background ?? "valley";
+  showLandscape(tree.background);
   reader.show(tree, posted);
 }
 
@@ -157,7 +163,7 @@ async function openShared(id, number = 1) {
   else {
     document.title = get("title").textContent = "Bonsai";
     document.querySelector(".progress").hidden = true;
-    get("landscape").dataset.background = "valley";
+    showLandscape();
     view.render(42);
   }
   connect();
@@ -477,6 +483,7 @@ async function start() {
   if (params.has("tree")) return openShared(params.get("tree"), Number(params.get("number") ?? 1));
   if (garden.trees.length) return visit(garden.current);
 
+  showLandscape();
   view.render(42);
   get("hint").textContent = "Open a tree link to read messages.";
 }
