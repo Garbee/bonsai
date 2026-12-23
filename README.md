@@ -182,8 +182,12 @@ reach the server directly, since they could forge the header.
 
 The server closes connections that take over 10 seconds to send a request's
 headers or body, or that sit idle for 10 seconds. It handles up to 512
-connections at once, with up to 128 from one address. Behind a trusted
-proxy, set the limit for each address in the proxy instead.
+connections at once, with up to 128 from one address.
+
+Behind a trusted proxy, that limit uses the forwarded address, and requests
+over it get HTTP 503. A connection the proxy keeps open counts toward the
+last visitor it served. If the proxy doesn't send `X-Forwarded-For`, all
+visitors share one limit of 128.
 
 Anyone reading a tree keeps a connection open for live updates. Up to 384
 readers can wait this way, with up to 64 from one address. Further readers

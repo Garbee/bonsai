@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
-import { get } from "node:http";
+import { Agent, get } from "node:http";
 import { connect } from "node:net";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
@@ -61,9 +61,11 @@ function postMessage(base, id, key, body = { text: "Thanks!" }, extra = {}) {
 }
 
 // Skip fetch's connection pool and decoding to see what a new client gets.
-async function getRaw(url, headers = {}) {
-  const [response] = await once(get(url, { agent: false, headers, signal: AbortSignal.timeout(5000) }), "response");
-  return { status: response.statusCode, headers: response.headers, body: Buffer.concat(await response.toArray()) };
+async function getRaw(url, headers = {}, agent = false) {
+  const request = get(url, { agent, headers, signal: AbortSignal.timeout(5000) });
+  const [response] = await once(request, "response");
+  const body = Buffer.concat(await response.toArray());
+  return { status: response.statusCode, headers: response.headers, body, reused: request.reusedSocket };
 }
 
 function rotateTreeKey(env, id) {
@@ -705,6 +707,70 @@ test("one address can't hold every connection", async t => {
   sockets.forEach(socket => socket.destroy());
   await sleep(100);
   assert.equal((await getRaw(`${base}/api/config`)).status, 200);
+});
+
+// Stand in for a proxy that keeps its connections to the server open.
+async function fillConnections(t, url, client) {
+  const agent = new Agent({ keepAlive: true });
+  t.after(() => agent.destroy());
+  // Requests that start together each open their own connection.
+  const responses = await Promise.all(Array.from({ length: 128 }, () => getRaw(url, { "X-Forwarded-For": client }, agent)));
+  assert.deepEqual(responses.map(r => r.status), Array(128).fill(200));
+  assert.ok(responses.every(r => !r.reused));
+  return agent;
+}
+
+test("one address can't hold every connection through a trusted proxy", async t => {
+  const base = await serve(t, environment(t));
+  const url = `${base}/api/config`;
+  const from = (client, path = "/api/config") => getRaw(base + path, { "X-Forwarded-For": client });
+  const agent = await fillConnections(t, url, "198.51.100.1");
+  // The responses are complete, but the connections are still open. Clients
+  // can forge every entry except the last.
+  for (const [client, path] of [
+    ["198.51.100.1"], ["198.51.100.1", "/"], ["198.51.100.1", "/missing"], ["203.0.113.9, 198.51.100.1"],
+  ]) {
+    const { status, headers } = await from(client, path);
+    assert.equal(status, 503, `${client} ${path}`);
+    assert.equal(headers["retry-after"], "10");
+    assert.match(headers["content-security-policy"], /default-src 'self'/);
+    assert.equal(headers["x-content-type-options"], "nosniff");
+    assert.equal(headers["referrer-policy"], "no-referrer");
+    assert.equal(headers["cache-control"], "no-store");
+  }
+  assert.equal((await from("198.51.100.2")).status, 200);
+  assert.equal((await from("198.51.100.1, 198.51.100.2")).status, 200);
+
+  // A refused connection has no slot, so it can't stay open.
+  const socket = connect(new URL(base).port, "127.0.0.1");
+  t.after(() => socket.destroy());
+  let refusal = "";
+  socket.setEncoding("utf8").on("data", chunk => { refusal += chunk; });
+  socket.write("GET /api/config HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 198.51.100.1\r\n\r\n");
+  await once(socket, "close", { signal: AbortSignal.timeout(3000) });
+  assert.match(refusal, /^HTTP\/1\.1 503 /);
+
+  agent.destroy();
+  await sleep(100);
+  assert.equal((await from("198.51.100.1")).status, 200);
+});
+
+test("a connection the proxy reuses counts toward the visitor it serves now", async t => {
+  const base = await serve(t, environment(t));
+  const url = `${base}/api/config`;
+  const from = (client, agent) => getRaw(url, { "X-Forwarded-For": client }, agent);
+  const agent = await fillConnections(t, url, "198.51.100.1");
+  assert.equal((await from("198.51.100.1")).status, 503);
+  // A visitor at the limit can still use the connections they have.
+  const again = await from("198.51.100.1", agent);
+  assert.ok(again.reused);
+  assert.equal(again.status, 200);
+  assert.equal((await from("198.51.100.1")).status, 503);
+  // Serving someone else on one of them makes room for a new one.
+  const other = await from("198.51.100.2", agent);
+  assert.ok(other.reused);
+  assert.equal(other.status, 200);
+  assert.equal((await from("198.51.100.1")).status, 200);
 });
 
 test("sync distributes only committed flowers for the requested link, including rollover", async t => {

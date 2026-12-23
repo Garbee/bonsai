@@ -15,7 +15,7 @@ use axum::{
     body::to_bytes,
     extract::{Path as Params, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, Uri, header},
-    middleware,
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -56,7 +56,7 @@ const MAX_WAITS: usize = 384;
 // share an address, so leave room for a crowd.
 const CLIENT_CONNECTIONS: usize = 128;
 const CLIENT_WAITS: usize = 64;
-// How many seconds a reader without a free wait leaves between checks.
+// How many seconds a client over either limit leaves before trying again.
 const CHECK_INTERVAL: &str = "10";
 
 const CREATION_INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -89,6 +89,7 @@ struct App {
     changes: broadcast::Sender<String>,
     waits: Arc<Semaphore>,
     client_waits: ClientLimit,
+    client_connections: ClientLimit,
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -102,8 +103,10 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
         creations: CreationLimit::default(),
         waits: Arc::new(Semaphore::new(MAX_WAITS)),
         client_waits: ClientLimit::new(CLIENT_WAITS),
+        client_connections: ClientLimit::new(CLIENT_CONNECTIONS),
     };
     let trust_proxy = state.trust_proxy;
+    let clients = state.client_connections.clone();
     let app = Router::new()
         .route("/api/config", get(config))
         .route("/assets.js", get(asset_manifest))
@@ -116,6 +119,8 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
         .route("/api/trees/{id}/sync/{first}", get(sync_trees))
         .route("/api/trees/{id}/messages", post(add_message))
         .fallback(get(asset))
+        .layer(middleware::from_fn_with_state(state.clone(), limit_client))
+        // Later layers wrap earlier ones, so this covers refusals too.
         .layer(middleware::map_response(
             |mut response: Response| async move {
                 response.headers_mut().extend(SECURITY_HEADERS);
@@ -126,19 +131,23 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
 
     let listener = TcpListener::bind(address).await?;
     println!("Bonsai at http://{}/", listener.local_addr()?);
-    accept(listener, app, trust_proxy).await
+    accept(listener, app, clients, trust_proxy).await
 }
 
 // axum::serve has no timer, so it would let a stalled client hold its
 // connection forever.
-async fn accept(listener: TcpListener, app: Router, trust_proxy: bool) -> io::Result<()> {
+async fn accept(
+    listener: TcpListener,
+    app: Router,
+    clients: ClientLimit,
+    trust_proxy: bool,
+) -> io::Result<()> {
     let mut builder = Builder::new(TokioExecutor::new()).http1_only();
     builder
         .http1()
         .timer(TokioTimer::new())
         .header_read_timeout(HEADER_TIMEOUT);
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
-    let clients = ClientLimit::new(CLIENT_CONNECTIONS);
 
     loop {
         let slot = slots
@@ -161,14 +170,24 @@ async fn accept(listener: TcpListener, app: Router, trust_proxy: bool) -> io::Re
                 continue;
             }
         };
-        // A trusted proxy opens every connection itself, so it has to limit
-        // its own clients. Otherwise hang up on an address that has too many.
-        let client = clients.claim(network(peer.ip()));
-        if client.is_none() && !trust_proxy {
-            continue;
-        }
+        // A trusted proxy opens every connection itself, so limit_client counts
+        // its clients once a request names them. Otherwise hang up on an
+        // address that has too many.
+        let client = if trust_proxy {
+            None
+        } else {
+            let Some(client) = clients.claim(network(peer.ip())) else {
+                continue;
+            };
+            Some(client)
+        };
         let builder = builder.clone();
-        let service = TowerToHyperService::new(app.clone().layer(Extension(peer)));
+        // The service lasts as long as the connection, and so does its slot.
+        let service = TowerToHyperService::new(
+            app.clone()
+                .layer(Extension(peer))
+                .layer(Extension(ProxySlot::default())),
+        );
         tokio::spawn(async move {
             let _slots = (slot, client);
             let mut connection = pin!(builder.serve_connection(TokioIo::new(stream), service));
@@ -251,6 +270,46 @@ impl Drop for ClientSlot {
             }
         }
     }
+}
+
+// The client a proxied connection is serving, counted until it closes.
+#[derive(Clone, Default)]
+struct ProxySlot(Arc<Mutex<Option<ClientSlot>>>);
+
+impl ProxySlot {
+    fn assign(&self, limit: &ClientLimit, ip: IpAddr) -> bool {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        // Release first. A client at the limit can still use this connection,
+        // and the proxy may have handed it to someone else.
+        *held = None;
+        *held = limit.claim(ip);
+        held.is_some()
+    }
+}
+
+async fn limit_client(
+    State(app): State<App>,
+    Extension(peer): Extension<SocketAddr>,
+    Extension(slot): Extension<ProxySlot>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if app.trust_proxy {
+        let ip = client_ip(peer.ip(), request.headers(), true);
+        if !slot.assign(&app.client_connections, ip) {
+            // Not a 429, which the web client takes for a limit on new trees or
+            // for no news. Close the connection, since nobody's slot covers it.
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [
+                    (header::RETRY_AFTER, CHECK_INTERVAL),
+                    (header::CONNECTION, "close"),
+                ],
+            )
+                .into_response();
+        }
+    }
+    next.run(request).await
 }
 
 fn client_ip(peer: IpAddr, headers: &HeaderMap, trust_proxy: bool) -> IpAddr {
