@@ -91,6 +91,11 @@ and posting messages require a connection.
 The browser keeps copies of messages and sender names in IndexedDB. It
 doesn’t save access keys. Clearing site data removes the offline copies.
 
+You can install Bonsai as an app from the browser menu. It opens on the last
+tree you viewed. In Safari, open a tree first, then choose **Add to Home
+Screen** or **Add to Dock**. The app always opens on that tree, because
+Safari doesn’t share saved trees with installed apps.
+
 If you used an older version, reopen bookmarked links online to download
 their messages. Earlier browser-only messages stay in read-only private
 copies. Opening [the file preview](web/index.html) directly still uses
@@ -172,12 +177,22 @@ Keep the Authorization header and creation response out of logs. Use
 
 Have the proxy append the client's address to `X-Forwarded-For` and start
 the server with `BONSAI_TRUST_PROXY=true`. The server then uses the last
-address in that header for its rate limit. Set this only if clients can't
+address in that header for its limits. Set this only if clients can't
 reach the server directly, since they could forge the header.
 
 The server closes connections that take over 10 seconds to send a request's
 headers or body, or that sit idle for 10 seconds. It handles up to 512
-connections at once. Anyone reading a tree keeps one open for live updates.
+connections at once, with up to 128 from one address. Behind a trusted
+proxy, set the limit for each address in the proxy instead.
+
+Anyone reading a tree keeps a connection open for live updates. Up to 384
+readers can wait this way, with up to 64 from one address. Further readers
+check for new messages every 10 seconds, so pages still open and messages
+still post on a busy server.
+
+The server compresses HTML, CSS, JavaScript and SVG files with gzip for
+browsers that accept it. It compresses each file on the first request and
+keeps the result in memory.
 
 Rebuild the binary after editing assets. During development, restart
 `pnpm dev` to pick up changes. Register new files in the

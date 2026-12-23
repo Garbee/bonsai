@@ -2,11 +2,11 @@ use std::{
     collections::HashMap,
     env,
     fmt::Display,
-    io,
+    io::{self, Write},
     net::{IpAddr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
     pin::pin,
-    sync::{Arc, LazyLock, Mutex, PoisonError},
+    sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -19,6 +19,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use flate2::{Compression, write::GzEncoder};
 use hyper_util::{
     rt::{TokioExecutor, TokioIo, TokioTimer},
     server::conn::auto::Builder,
@@ -33,7 +34,8 @@ use tokio::{
 };
 
 use crate::{
-    DEFAULT_BACKGROUND, DEFAULT_HOLDER, DEFAULT_LIMIT, KEY_BYTES, NewTree, messages::Message,
+    DEFAULT_BACKGROUND, DEFAULT_HOLDER, DEFAULT_LIMIT, KEY_BYTES, NewTree,
+    messages::{Message, Outcome},
     read_tree, read_trees,
 };
 
@@ -47,6 +49,15 @@ const CONNECTION_GRACE: Duration = Duration::from_secs(30);
 // Leaves descriptors for SQLite under the usual limit of 1024. Further
 // connections wait in the listen queue.
 const MAX_CONNECTIONS: usize = 512;
+// Everyone reading a tree holds a connection while waiting for news. Cap the
+// waits so that opening a page or posting a message always finds a free one.
+const MAX_WAITS: usize = 384;
+// One address can't use up either limit. People on the same network often
+// share an address, so leave room for a crowd.
+const CLIENT_CONNECTIONS: usize = 128;
+const CLIENT_WAITS: usize = 64;
+// How many seconds a reader without a free wait leaves between checks.
+const CHECK_INTERVAL: &str = "10";
 
 const CREATION_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
@@ -76,6 +87,8 @@ struct App {
     trust_proxy: bool,
     creations: CreationLimit,
     changes: broadcast::Sender<String>,
+    waits: Arc<Semaphore>,
+    client_waits: ClientLimit,
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -87,7 +100,10 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
             == Ok("true"),
         trust_proxy: env::var("BONSAI_TRUST_PROXY").as_deref() == Ok("true"),
         creations: CreationLimit::default(),
+        waits: Arc::new(Semaphore::new(MAX_WAITS)),
+        client_waits: ClientLimit::new(CLIENT_WAITS),
     };
+    let trust_proxy = state.trust_proxy;
     let app = Router::new()
         .route("/api/config", get(config))
         .route("/assets.js", get(asset_manifest))
@@ -110,18 +126,19 @@ pub async fn serve(path: &Path, address: &str) -> io::Result<()> {
 
     let listener = TcpListener::bind(address).await?;
     println!("Bonsai at http://{}/", listener.local_addr()?);
-    accept(listener, app).await
+    accept(listener, app, trust_proxy).await
 }
 
 // axum::serve has no timer, so it would let a stalled client hold its
 // connection forever.
-async fn accept(listener: TcpListener, app: Router) -> io::Result<()> {
+async fn accept(listener: TcpListener, app: Router, trust_proxy: bool) -> io::Result<()> {
     let mut builder = Builder::new(TokioExecutor::new()).http1_only();
     builder
         .http1()
         .timer(TokioTimer::new())
         .header_read_timeout(HEADER_TIMEOUT);
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let clients = ClientLimit::new(CLIENT_CONNECTIONS);
 
     loop {
         let slot = slots
@@ -144,10 +161,16 @@ async fn accept(listener: TcpListener, app: Router) -> io::Result<()> {
                 continue;
             }
         };
+        // A trusted proxy opens every connection itself, so it has to limit
+        // its own clients. Otherwise hang up on an address that has too many.
+        let client = clients.claim(network(peer.ip()));
+        if client.is_none() && !trust_proxy {
+            continue;
+        }
         let builder = builder.clone();
         let service = TowerToHyperService::new(app.clone().layer(Extension(peer)));
         tokio::spawn(async move {
-            let _slot = slot;
+            let _slots = (slot, client);
             let mut connection = pin!(builder.serve_connection(TokioIo::new(stream), service));
             if timeout(CONNECTION_LIFETIME, connection.as_mut())
                 .await
@@ -183,6 +206,53 @@ impl CreationLimit {
     }
 }
 
+// Counts what each address holds at the moment. Dropping a slot frees it,
+// including when a client hangs up in the middle of a request.
+#[derive(Clone)]
+struct ClientLimit {
+    most: usize,
+    held: Arc<Mutex<HashMap<IpAddr, usize>>>,
+}
+
+struct ClientSlot {
+    ip: IpAddr,
+    held: Arc<Mutex<HashMap<IpAddr, usize>>>,
+}
+
+impl ClientLimit {
+    fn new(most: usize) -> Self {
+        Self {
+            most,
+            held: Arc::default(),
+        }
+    }
+
+    fn claim(&self, ip: IpAddr) -> Option<ClientSlot> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = held.entry(ip).or_default();
+        if *count >= self.most {
+            return None;
+        }
+        *count += 1;
+        Some(ClientSlot {
+            ip,
+            held: self.held.clone(),
+        })
+    }
+}
+
+impl Drop for ClientSlot {
+    fn drop(&mut self) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = held.get_mut(&self.ip) {
+            *count -= 1;
+            if *count == 0 {
+                held.remove(&self.ip);
+            }
+        }
+    }
+}
+
 fn client_ip(peer: IpAddr, headers: &HeaderMap, trust_proxy: bool) -> IpAddr {
     // The proxy appends the address it saw. Clients can forge earlier entries.
     let forwarded = headers
@@ -193,7 +263,11 @@ fn client_ip(peer: IpAddr, headers: &HeaderMap, trust_proxy: bool) -> IpAddr {
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.rsplit(',').next())
         .and_then(|ip| ip.trim().parse().ok());
-    match forwarded.unwrap_or(peer).to_canonical() {
+    network(forwarded.unwrap_or(peer))
+}
+
+fn network(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
         // One IPv6 subscriber usually controls a whole /64.
         IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() & (u128::MAX << 64)).into(),
         ip => ip,
@@ -230,6 +304,9 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("sw.js", "text/javascript"),
     asset!("flower.svg", "image/svg+xml"),
     asset!("mark.svg", "image/svg+xml"),
+    asset!("manifest.webmanifest", "application/manifest+json"),
+    asset!("icon-192.png", "image/png"),
+    asset!("icon-512.png", "image/png"),
     asset!("landscape.webp", "image/webp"),
     asset!("blossom.webp", "image/webp"),
     asset!("moonrise.webp", "image/webp"),
@@ -272,16 +349,91 @@ async fn asset(uri: Uri, headers: HeaderMap) -> Result<Response, StatusCode> {
         "/" => "/index.html",
         path => path,
     };
-    let &(_, mime, bytes) = ASSETS
+    let index = ASSETS
         .iter()
-        .find(|(name, _, _)| *name == path)
+        .position(|(name, _, _)| *name == path)
         .ok_or(StatusCode::NOT_FOUND)?;
-    let tag = format!("\"{}\"", ASSET_VERSION.as_str());
-    let known = headers.get(header::IF_NONE_MATCH);
-    if known.is_some_and(|v| v == &tag) {
-        return Ok((StatusCode::NOT_MODIFIED, [(header::ETAG, tag)]).into_response());
+    let (_, mime, bytes) = ASSETS[index];
+    // A weak tag, since it names the build and not one encoding of one file.
+    let tag = format!("W/\"{}\"", ASSET_VERSION.as_str());
+    let mut response = if is_current(&headers, &tag) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else if is_text(mime) && accepts_gzip(&headers) {
+        let encoding = [
+            (header::CONTENT_TYPE, mime),
+            (header::CONTENT_ENCODING, "gzip"),
+        ];
+        (encoding, gzipped(index)).into_response()
+    } else {
+        ([(header::CONTENT_TYPE, mime)], bytes).into_response()
+    };
+    let headers = response.headers_mut();
+    headers.insert(
+        header::ETAG,
+        HeaderValue::try_from(tag).map_err(internal_error)?,
+    );
+    if is_text(mime) {
+        headers.insert(
+            header::VARY,
+            HeaderValue::from_name(header::ACCEPT_ENCODING),
+        );
     }
-    Ok(([(header::CONTENT_TYPE, mime), (header::ETAG, &tag)], bytes).into_response())
+    Ok(response)
+}
+
+// The images are already compressed. SVG is text.
+fn is_text(mime: &str) -> bool {
+    !matches!(mime, "image/png" | "image/webp")
+}
+
+// Compress a file the first time someone asks for it and keep the result.
+fn gzipped(index: usize) -> &'static [u8] {
+    static GZIPPED: [OnceLock<Vec<u8>>; ASSETS.len()] = [const { OnceLock::new() }; ASSETS.len()];
+    GZIPPED[index].get_or_init(|| {
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::best());
+        encoder
+            .write_all(ASSETS[index].2)
+            .and_then(|()| encoder.finish())
+            .expect("a Vec accepts every write")
+    })
+}
+
+fn accepts_gzip(headers: &HeaderMap) -> bool {
+    let mut gzip = None;
+    let mut any = false;
+    for entry in headers
+        .get_all(header::ACCEPT_ENCODING)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+    {
+        let (coding, weight) = entry.split_once(';').unwrap_or((entry, ""));
+        // A weight of zero refuses a coding.
+        let accepted = weight
+            .trim()
+            .strip_prefix("q=")
+            .and_then(|q| q.parse::<f32>().ok())
+            .is_none_or(|q| q > 0.0);
+        match coding.trim() {
+            "*" => any = accepted,
+            name if name.eq_ignore_ascii_case("gzip") => gzip = Some(accepted),
+            _ => {}
+        }
+    }
+    gzip.unwrap_or(any)
+}
+
+// If-None-Match compares weakly. A proxy that compresses a response can turn
+// our tag into a weak one, which the client then sends back.
+fn is_current(headers: &HeaderMap, tag: &str) -> bool {
+    fn opaque(tag: &str) -> &str {
+        let tag = tag.trim();
+        tag.strip_prefix("W/").unwrap_or(tag)
+    }
+    headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|known| known.to_str().ok())
+        .is_some_and(|known| known.split(',').any(|known| opaque(known) == opaque(tag)))
 }
 
 async fn config(State(app): State<App>) -> impl IntoResponse {
@@ -321,6 +473,7 @@ async fn show_tree(
 
 async fn sync_trees(
     State(app): State<App>,
+    Extension(peer): Extension<SocketAddr>,
     Params((id, first)): Params<(String, u32)>,
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
@@ -331,9 +484,18 @@ async fn sync_trees(
     // Subscribe before reading so a commit between the read and the wait
     // can't be missed. Notifications carry no messages or credentials.
     let mut changes = app.changes.subscribe();
-    let known = headers.get(header::IF_NONE_MATCH);
     let (mut tag, mut body) = sync_page(&app.database, &id, first).await?;
-    if known.is_some_and(|v| v == &tag) {
+    if is_current(&headers, &tag) {
+        // Without a free slot, the reader checks back later instead of waiting.
+        let ip = client_ip(peer.ip(), &headers, app.trust_proxy);
+        let slots = app.waits.try_acquire().ok().zip(app.client_waits.claim(ip));
+        if slots.is_none() {
+            return Ok((
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, CHECK_INTERVAL)],
+            )
+                .into_response());
+        }
         // Ignore other links. A lagged receiver also wakes to recheck
         // SQLite. The deadline picks up writes from other processes.
         let _ = timeout(Duration::from_secs(25), async {
@@ -345,7 +507,7 @@ async fn sync_trees(
         })
         .await;
         (tag, body) = sync_page(&app.database, &id, first).await?;
-        if known.is_some_and(|v| v == &tag) {
+        if is_current(&headers, &tag) {
             return Ok((StatusCode::NOT_MODIFIED, [(header::ETAG, tag)]).into_response());
         }
     }
@@ -431,26 +593,44 @@ async fn add_message(
         .filter(|key| key.len() == 2 * KEY_BYTES && key.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or(StatusCode::FORBIDDEN)?;
     let hash = blake3::hash(key.as_bytes());
+    let submission = submission_key(request.headers())?;
     let message = timeout(BODY_TIMEOUT, parse_message(request))
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)?
         .ok_or(StatusCode::BAD_REQUEST)?;
-    let tree = spawn_blocking(move || {
-        let tree = message.submit(&app.database, &id, hash)?;
-        if tree.is_some() {
+    let outcome = spawn_blocking(move || {
+        let outcome = message.submit(&app.database, &id, hash, submission)?;
+        if matches!(outcome, Outcome::Posted(_)) {
             let _ = app.changes.send(id);
         }
-        Ok::<_, crate::Error>(tree)
+        Ok::<_, crate::Error>(outcome)
     })
     .await
     .map_err(internal_error)?
-    .map_err(internal_error)?
-    .ok_or(StatusCode::FORBIDDEN)?;
+    .map_err(internal_error)?;
+    let tree = match outcome {
+        Outcome::Posted(tree) => tree,
+        Outcome::Refused => return Err(StatusCode::FORBIDDEN),
+        Outcome::Conflict => return Err(StatusCode::UNPROCESSABLE_ENTITY),
+    };
     Ok((
         StatusCode::CREATED,
         [(header::CONTENT_TYPE, "application/json")],
         tree,
     ))
+}
+
+// The client picks a random key for each message and repeats it on a retry.
+// Require some length, since everyone posting under a link shares its keys.
+fn submission_key(headers: &HeaderMap) -> Result<Option<blake3::Hash>, StatusCode> {
+    let mut keys = headers.get_all("idempotency-key").iter();
+    match (keys.next(), keys.next()) {
+        (None, _) => Ok(None),
+        (Some(key), None) if (16..=128).contains(&key.len()) => {
+            Ok(Some(blake3::hash(key.as_bytes())))
+        }
+        _ => Err(StatusCode::BAD_REQUEST),
+    }
 }
 
 async fn parse_json(request: Request, limit: usize) -> Option<Value> {
@@ -544,6 +724,51 @@ mod tests {
         assert_eq!(limit.claim(a, start + CREATION_INTERVAL), Ok(()));
         limit.release(a);
         assert_eq!(limit.claim(a, start + CREATION_INTERVAL), Ok(()));
+    }
+
+    #[test]
+    fn an_address_gets_its_slots_back_when_it_lets_go() {
+        let limit = ClientLimit::new(2);
+        let (a, b) = ([192, 0, 2, 1].into(), [192, 0, 2, 2].into());
+        let first = limit.claim(a);
+        let second = limit.claim(a);
+        assert!(first.is_some() && second.is_some());
+        assert!(limit.claim(a).is_none());
+        assert!(limit.claim(b).is_some());
+        drop(first);
+        let third = limit.claim(a);
+        assert!(third.is_some());
+        assert!(limit.claim(a).is_none());
+        drop((second, third));
+        assert!(limit.held.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn gzip_is_used_only_when_the_client_accepts_it() {
+        let accepts = |value: &'static str| {
+            let headers = [(header::ACCEPT_ENCODING, HeaderValue::from_static(value))];
+            accepts_gzip(&HeaderMap::from_iter(headers))
+        };
+        assert!(!accepts_gzip(&HeaderMap::new()));
+        for value in ["gzip", "br, GZIP;q=0.5", "deflate , gzip ; q=1", "*"] {
+            assert!(accepts(value), "{value}");
+        }
+        for value in ["", "br", "identity", "gzip;q=0", "gzip; q=0.0, *", "*;q=0"] {
+            assert!(!accepts(value), "{value}");
+        }
+    }
+
+    #[test]
+    fn a_tag_matches_after_a_proxy_weakens_it() {
+        let matches = |known: &'static str, tag| {
+            let headers = [(header::IF_NONE_MATCH, HeaderValue::from_static(known))];
+            is_current(&HeaderMap::from_iter(headers), tag)
+        };
+        assert!(!is_current(&HeaderMap::new(), "\"a\""));
+        assert!(matches("\"a\"", "\"a\""));
+        assert!(matches("W/\"a\"", "\"a\""));
+        assert!(matches("\"b\", \"a\"", "W/\"a\""));
+        assert!(!matches("\"b\"", "\"a\""));
     }
 
     #[test]

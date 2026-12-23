@@ -73,6 +73,10 @@ function syncStart(saved) {
   return first;
 }
 
+function pause(seconds) {
+  return new Promise(resolve => setTimeout(resolve, seconds * 1000));
+}
+
 async function watchTrees(id, first, signal, receive, unavailable) {
   let tag;
   while (!signal.aborted) {
@@ -84,6 +88,12 @@ async function watchTrees(id, first, signal, receive, unavailable) {
       });
       if (signal.aborted) return;
       if (response.status === 304) continue;
+      // Too many readers are waiting for news at once. The server found
+      // nothing new for this one, so check again later.
+      if (response.status === 429 && tag) {
+        await pause(Number(response.headers.get("Retry-After")) || 10);
+        continue;
+      }
       if (response.status === 404) return unavailable(true);
       if (!response.ok) throw new Error("Sync failed");
       trees = (await response.json()).map(tree => publicTree(id, tree));
@@ -98,12 +108,12 @@ async function watchTrees(id, first, signal, receive, unavailable) {
       if (signal.aborted) return;
       unavailable(false);
       tag = null;
-      await new Promise(resolve => setTimeout(resolve, 5000));
+      await pause(5);
       continue;
     }
     if (signal.aborted) return;
     receive(trees);
     // Avoid a tight loop if an intermediary strips conditional headers.
-    if (trees.length === 1 && !tag) await new Promise(resolve => setTimeout(resolve, 5000));
+    if (trees.length === 1 && !tag) await pause(5);
   }
 }

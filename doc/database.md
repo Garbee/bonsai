@@ -45,6 +45,19 @@ transaction as the insert. Missing, wrong or revoked keys return HTTP 403.
 Reading a tree never returns a key or hash. The public `writable` flag
 indicates whether the form has a key.
 
+### Retry a message safely
+
+Send an `Idempotency-Key` header with a random value of 16 to 128 characters.
+If the response gets lost, repeat the request with the same header, text and
+sender. The server adds one flower and returns the original response each
+time, even after the tree fills up. The same key with a different message
+returns HTTP 422 and adds nothing. A malformed key returns HTTP 400.
+Requests without the header add a flower every time.
+
+The [`submissions` table][submissions] links a BLAKE3 hash of each key to
+its flower. Keys belong to one form and don't expire. The browser keeps the
+key with the draft, so a retry after a reload still counts as the same message.
+
 ## Message delivery and offline reading
 
 The [browser][sync] follows one public link at a time. A sync response
@@ -56,7 +69,9 @@ captures any flowers added to that tree during the request.
 Once the page contains one tree, send its `ETag` in `If-None-Match` on the
 same URL. The server immediately returns a changed page. If unchanged, it
 waits up to 25 seconds for a commit on that link and rechecks SQLite.
-It returns the new page or HTTP 304 if unchanged. A rollover includes both
+It returns the new page or HTTP 304 if unchanged. If too many readers are
+already waiting, an unchanged page returns HTTP 429 at once. Check again
+after the seconds in `Retry-After`. A rollover includes both
 the completed tree and its successor. Clients keep the selected tree in
 view while receiving updates.
 
@@ -75,8 +90,9 @@ the worker cache. Access keys and unsent messages stay out of the database.
 | `form_keys` | The current key hash for one form and all its trees | The form ID |
 | `trees` | One tree in the form's history, with its own seed, limit and freeze time | A form and a tree number, starting at 1 |
 | `feedback` | One message and its flower, with an optional sender name | A tree and a position, starting at 1 |
+| `submissions` | The key a client sent with a message, stored as a hash | The form ID and key hash |
 
-Each table has an integer primary key for internal references.
+Each table except `submissions` has an integer primary key for internal references.
 Timestamps default to UTC. A form starts with one empty tree.
 
 Each tree gets a random unsigned 32-bit `seed` when it is created, including
@@ -155,7 +171,8 @@ ORDER BY position;
 Run `./server` without arguments (or `pnpm start` in development) against
 the existing database to install the message limit. This preserves longer
 messages already on the trees. Running `./server serve` alone does not
-upgrade the schema.
+upgrade the schema, except that the first message sent with an
+`Idempotency-Key` adds the `submissions` table.
 
 The initializer renames the original `feedback(id, message)` table to
 `legacy_feedback`. Its rows have no form or recipient and stay private.
@@ -175,6 +192,7 @@ Opening a bookmark online downloads its snapshots into IndexedDB.
 [http-tests]: ../test/server.test.js
 [messages]: ../crates/server/src/messages.rs
 [server]: ../crates/server/src/main.rs
+[submissions]: ../crates/server/sql/submissions.sql
 [submit]: ../crates/server/sql/submit_feedback.sql
 [sync]: ../web/sync.js
 [tests]: ../crates/server/tests/schema.rs

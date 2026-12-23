@@ -379,18 +379,22 @@ compose.onclose = () => {
   get("message-error").hidden = true;
 };
 
-async function submitSharedMessage(id, text, sender) {
+async function submitSharedMessage(tree, text, sender) {
   const error = get("message-error");
   error.hidden = true;
   setSending(compose, true);
   try {
-    const response = await fetch(`/api/trees/${id}/messages`, {
+    const response = await fetch(`/api/trees/${tree.id}/messages`, {
       method: "POST",
       signal: AbortSignal.timeout(15000),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessKey.value.trim()}` },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessKey.value.trim()}`,
+        "Idempotency-Key": submissionKey(tree, text, sender),
+      },
       body: JSON.stringify({ text, sender }),
     });
-    if (response.status === 201) return publicTree(id, await response.json());
+    if (response.status === 201) return publicTree(tree.id, await response.json());
     if (response.status === 403) {
       error.textContent = "That access key didn’t work. Check the key for this tree and try again.";
       accessKey.value = "";
@@ -398,7 +402,7 @@ async function submitSharedMessage(id, text, sender) {
       error.textContent = "Couldn’t add this message. Please try again.";
     }
   } catch {
-    error.textContent = "Couldn’t confirm your message. Check the tree before trying again.";
+    error.textContent = "Couldn’t confirm your message. Try again. It won’t be added twice.";
   } finally {
     setSending(compose, false);
   }
@@ -415,7 +419,7 @@ messageForm.onsubmit = async event => {
     addLocalMessage(garden, { text, sender: sender || "Anonymous" });
     showTree(tree, tree.messages.length - 1);
   } else {
-    tree = await submitSharedMessage(tree.id, text, sender);
+    tree = await submitSharedMessage(tree, text, sender);
     if (!tree) return;
     receiveTrees([tree], true);
   }
@@ -452,6 +456,17 @@ async function checkCreation() {
   }
 }
 
+// An installed app opens on the last tree this browser showed. Apple's browsers
+// give installed apps empty storage of their own, so leave the manifest out
+// there. The app then opens at the address of the tree it was installed from.
+function offerInstall() {
+  if (navigator.vendor.startsWith("Apple")) return;
+  const link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = "manifest.webmanifest";
+  document.head.append(link);
+}
+
 async function start() {
   if (localPreview) {
     get("key-hint").hidden = true;
@@ -462,6 +477,7 @@ async function start() {
     return visit(garden.current);
   }
 
+  offerInstall();
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(warnStorage);
   } else warnStorage();

@@ -192,7 +192,7 @@ fn read_trees(path: &Path, id: &str, first: u32, limit: u32) -> Result<Vec<Strin
     if !db.table_exists(None, "forms")? {
         return Ok(Vec::new());
     }
-    Ok(messages::snapshots(&db, id, first, limit)?)
+    Ok(messages::snapshots(&db, id, first, limit, u8::MAX)?)
 }
 
 fn writable_database(path: &Path, flags: OpenFlags) -> Result<Connection, Error> {
@@ -247,6 +247,7 @@ fn open_database(path: &Path) -> Result<Connection, Error> {
         tx.execute_batch("PRAGMA user_version = 1;")?;
     }
     tx.execute_batch(include_str!("../sql/schema.sql"))?;
+    tx.execute_batch(include_str!("../sql/submissions.sql"))?;
     tx.commit()?;
     Ok(db)
 }

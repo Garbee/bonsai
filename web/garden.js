@@ -100,9 +100,15 @@ function loadDraft(tree) {
 }
 
 function saveDraft(tree, text, sender, haiku = false) {
-  const key = draftKey(tree);
   const draft = text || sender ? { text, sender } : null;
   if (draft && haiku) draft.haiku = true;
+  const sent = loadDraft(tree)?.sent;
+  if (draft && sent) draft.sent = sent;
+  storeDraft(tree, draft);
+}
+
+function storeDraft(tree, draft) {
+  const key = draftKey(tree);
   drafts.set(key, draft);
   try {
     if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
@@ -110,4 +116,18 @@ function saveDraft(tree, text, sender, haiku = false) {
   } catch {
     // If storage is unavailable the draft still survives closing the dialog.
   }
+}
+
+// Send a message under the same key until the server confirms it, even after a
+// reload. The server then adds one flower however many attempts get through.
+// A changed message is a new one.
+function submissionKey(tree, text, sender) {
+  const draft = loadDraft(tree) ?? { text, sender };
+  if (draft.sent?.text !== text || draft.sent.sender !== sender) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const key = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    draft.sent = { key, text, sender };
+    storeDraft(tree, draft);
+  }
+  return draft.sent.key;
 }

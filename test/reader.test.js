@@ -80,6 +80,33 @@ test("Haiku mode follows its draft and clears when switched off or discarded", (
   assert.equal(sessionStorage.values.size, 0);
 });
 
+test("a message keeps its submission key until it changes or posts", () => {
+  const sessionStorage = storage();
+  const { saveDraft, submissionKey } = client({ sessionStorage, crypto });
+  saveDraft(tree, "Thank you ", "Dee");
+  const key = submissionKey(tree, "Thank you", "Dee");
+  assert.match(key, /^[0-9a-f]{32}$/);
+  assert.equal(submissionKey(tree, "Thank you", "Dee"), key);
+
+  // Reloading, switching Haiku mode or undoing an edit still makes it a retry.
+  const reloaded = client({ sessionStorage, crypto });
+  reloaded.saveDraft(tree, "Thank you!", "Dee");
+  reloaded.saveDraft(tree, "Thank you", "Dee", true);
+  assert.equal(reloaded.submissionKey({ ...tree, number: 2 }, "Thank you", "Dee"), key);
+  assert.equal(reloaded.loadDraft(tree).haiku, true);
+  assert.notEqual(reloaded.submissionKey({ ...tree, id: "other" }, "Thank you", "Dee"), key);
+
+  const edited = reloaded.submissionKey(tree, "Thank you!", "Dee");
+  assert.notEqual(edited, key);
+  assert.notEqual(reloaded.submissionKey(tree, "Thank you!", "Sam"), edited);
+  // Posting clears the draft. The same words then make a second flower.
+  const posted = reloaded.submissionKey(tree, "Thank you", "Dee");
+  reloaded.saveDraft(tree, "", "");
+  assert.notEqual(reloaded.submissionKey(tree, "Thank you", "Dee"), posted);
+  const blocked = client({ crypto });
+  assert.equal(blocked.submissionKey(tree, "Hi", ""), blocked.submissionKey(tree, "Hi", ""));
+});
+
 test("blocked storage still allows drafts and live arrival counts", () => {
   const { loadDraft, saveDraft, visitFlowers } = client();
   saveDraft(tree, "Hello", "");

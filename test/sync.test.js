@@ -5,10 +5,13 @@ import { createContext, runInContext } from "node:vm";
 
 const script = name => readFileSync(new URL(`../web/${name}.js`, import.meta.url), "utf8");
 
-function client(fetch) {
+function client(fetch, delays = []) {
   const context = createContext({
     fetch, AbortSignal, IDBKeyRange: { bound: (start, end) => ({ start, end }) },
-    setTimeout: callback => queueMicrotask(callback),
+    setTimeout: (callback, delay) => {
+      delays.push(delay);
+      queueMicrotask(callback);
+    },
   });
   runInContext(script("sync"), context);
   return context;
@@ -94,6 +97,29 @@ test("a reader retries from its last page, follows rollovers and ignores a cance
   ]);
   assert.deepEqual(failures, [false]);
   assert.deepEqual(received, [[first], [first, next]]);
+});
+
+test("a reader without a wait checks back later and stays connected", async () => {
+  const controller = new AbortController();
+  const tags = [], delays = [], received = [], failures = [];
+  const busy = after => new Response(null, { status: 429, headers: after && { "Retry-After": after } });
+  const replies = [
+    busy("30"), Response.json([first], { headers: { ETag: '"one"' } }),
+    busy("20"), busy("Wed, 23 Dec 2026 12:00:00 GMT"), busy(), Response.json([first, next]),
+  ];
+  const { watchTrees } = client(async (url, { headers }) => {
+    tags.push(headers["If-None-Match"]);
+    const response = replies.shift();
+    if (!replies.length) controller.abort();
+    return response;
+  }, delays);
+  await watchTrees(first.id, 1, controller.signal,
+    trees => received.push(trees.length), missing => failures.push(missing));
+  assert.deepEqual(tags, [undefined, undefined, '"one"', '"one"', '"one"', '"one"']);
+  assert.deepEqual(delays, [5000, 20000, 10000, 10000]);
+  // Only a reader with nothing to show yet reports a problem.
+  assert.deepEqual(failures, [false]);
+  assert.deepEqual(received, [1]);
 });
 
 function serviceWorker(fetch) {

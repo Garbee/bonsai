@@ -4,11 +4,14 @@ import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
+import { get } from "node:http";
 import { connect } from "node:net";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
+import { gunzipSync } from "node:zlib";
 
 const binary = resolve(process.env.CARGO_TARGET_DIR || "target", "debug", "server");
 
@@ -49,12 +52,18 @@ function create(base, title, limit, appearance = {}, client = `192.0.2.${++clien
   });
 }
 
-function postMessage(base, id, key, body = { text: "Thanks!" }) {
-  const headers = { "Content-Type": "application/json" };
+function postMessage(base, id, key, body = { text: "Thanks!" }, extra = {}) {
+  const headers = { "Content-Type": "application/json", ...extra };
   if (key !== undefined) headers.Authorization = `Bearer ${key}`;
   return fetch(`${base}/api/trees/${id}/messages`, {
     method: "POST", headers, body: JSON.stringify(body),
   });
+}
+
+// Skip fetch's connection pool and decoding to see what a new client gets.
+async function getRaw(url, headers = {}) {
+  const [response] = await once(get(url, { agent: false, headers, signal: AbortSignal.timeout(5000) }), "response");
+  return { status: response.statusCode, headers: response.headers, body: Buffer.concat(await response.toArray()) };
 }
 
 function rotateTreeKey(env, id) {
@@ -126,7 +135,9 @@ test("a standalone binary serves every web asset from an otherwise empty directo
     ".css": "text/css",
     ".js": "text/javascript",
     ".svg": "image/svg+xml",
+    ".png": "image/png",
     ".webp": "image/webp",
+    ".webmanifest": "application/manifest+json",
   };
   for (const file of readdirSync(web).filter(file => !file.startsWith("."))) {
     const response = await fetch(`${base}/${file}`);
@@ -143,13 +154,16 @@ test("a standalone binary serves every web asset from an otherwise empty directo
   assert.match(cacheName, /^bonsai-assets-[0-9a-f]{64}$/);
   assert.deepEqual([...assets].sort(), readdirSync(web)
     .filter(file => !file.startsWith(".") && file !== "sw.js").map(file => "/" + file).sort());
-  const tag = `"${cacheName}"`;
+  const tag = `W/"${cacheName}"`;
   assert.equal(home.headers.get("etag"), tag);
   for (const path of ["/index.html", "/tree.js", "/style.css", "/flower.svg"]) {
-    const unchanged = await fetch(base + path, { headers: { "If-None-Match": tag } });
-    assert.equal(unchanged.status, 304);
-    assert.equal(unchanged.headers.get("etag"), tag);
-    assert.equal(await unchanged.text(), "");
+    // The service worker sends the plain name.
+    for (const known of [tag, `"${cacheName}"`]) {
+      const unchanged = await fetch(base + path, { headers: { "If-None-Match": known } });
+      assert.equal(unchanged.status, 304);
+      assert.equal(unchanged.headers.get("etag"), tag);
+      assert.equal(await unchanged.text(), "");
+    }
     const updated = await fetch(base + path, { headers: { "If-None-Match": '"older-build"' } });
     assert.equal(updated.status, 200);
     assert.equal(updated.headers.get("etag"), tag);
@@ -164,6 +178,51 @@ test("a standalone binary serves every web asset from an otherwise empty directo
   }
   assert.equal((await fetch(base, { method: "PUT" })).status, 405);
   assert.equal(existsSync(env.BONSAI_DATABASE_PATH), false);
+});
+
+test("text assets are compressed only for clients that accept gzip", async t => {
+  const base = await serve(t, environment(t));
+  const web = new URL("../web/", import.meta.url);
+  for (const file of ["index.html", "style.css", "shaders.js", "flower.svg", "manifest.webmanifest"]) {
+    const original = readFileSync(new URL(file, web));
+    const plain = await getRaw(`${base}/${file}`);
+    assert.equal(plain.headers["content-encoding"], undefined, file);
+    assert.deepEqual(plain.body, original, file);
+    // The second request reuses the result of the first.
+    for (let i = 0; i < 2; i++) {
+      const zipped = await getRaw(`${base}/${file}`, { "Accept-Encoding": "br, gzip" });
+      assert.equal(zipped.headers["content-encoding"], "gzip", file);
+      assert.equal(Number(zipped.headers["content-length"]), zipped.body.length, file);
+      assert.ok(zipped.body.length < original.length, file);
+      assert.deepEqual(gunzipSync(zipped.body), original, file);
+      assert.equal(zipped.headers["content-type"], plain.headers["content-type"], file);
+    }
+    assert.equal(plain.headers.vary, "accept-encoding", file);
+  }
+  for (const file of ["landscape.webp", "icon-192.png"]) {
+    const image = await getRaw(`${base}/${file}`, { "Accept-Encoding": "gzip" });
+    assert.equal(image.headers["content-encoding"], undefined, file);
+    assert.equal(image.headers.vary, undefined, file);
+    assert.deepEqual(image.body, readFileSync(new URL(file, web)), file);
+  }
+});
+
+test("the web manifest describes an app with icons of the declared sizes", () => {
+  const web = new URL("../web/", import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL("manifest.webmanifest", web), "utf8"));
+  assert.equal(manifest.name, "Bonsai");
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.display, "standalone");
+  const icons = manifest.icons.map(({ src, sizes, purpose }) => {
+    const png = readFileSync(new URL(src, web));
+    assert.equal(png.toString("latin1", 1, 4), "PNG");
+    assert.equal(sizes, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src);
+    return `${purpose} ${sizes}`;
+  });
+  // Browsers offer to install an app only when it has both sizes.
+  for (const purpose of ["any", "maskable"]) {
+    for (const size of ["192x192", "512x512"]) assert.ok(icons.includes(`${purpose} ${size}`));
+  }
 });
 
 test("only explicit opt-in allows public creation, even with a direct POST", async t => {
@@ -532,6 +591,122 @@ test("concurrent posts fill each tree exactly once and keep the form key", async
   assert.deepEqual(saved.sort(), texts);
 });
 
+test("a retried message adds one flower and gets its original response", async t => {
+  const env = environment(t);
+  const base = await serve(t, { ...env, BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  async function plant(limit) {
+    const response = await create(base, "Team", limit);
+    const id = new URL(response.headers.get("location"), base).searchParams.get("tree");
+    return { id, key: (await response.json()).accessKey };
+  }
+  const { id, key } = await plant(2);
+  const other = await plant(2);
+  // A server can run for a while before the operator upgrades its database.
+  const db = new DatabaseSync(env.BONSAI_DATABASE_PATH);
+  t.after(() => db.close());
+  db.exec("DROP TABLE submissions");
+
+  const retry = { "Idempotency-Key": "a".repeat(32) };
+  const message = { text: "Thanks!", sender: "Pat" };
+  // Attempts that overlap settle on one flower too.
+  const attempts = await Promise.all(Array.from({ length: 5 }, () => postMessage(base, id, key, message, retry)));
+  assert.deepEqual(attempts.map(r => r.status), Array(5).fill(201));
+  const [first, ...repeats] = await Promise.all(attempts.map(r => r.json()));
+  assert.deepEqual(first.messages, [message]);
+  for (const repeat of repeats) assert.deepEqual(repeat, first);
+
+  // The original response comes back after a rollover and a restart.
+  assert.equal((await postMessage(base, id, key, { text: "Full" })).status, 201);
+  assert.equal((await postMessage(base, id, key, { text: "Next tree" })).status, 201);
+  const restarted = await serve(t, env);
+  const late = await postMessage(restarted, id, key, { ...message, text: " Thanks! " }, retry);
+  assert.equal(late.status, 201);
+  assert.deepEqual(await late.json(), first);
+
+  assert.equal((await postMessage(base, id, key, { ...message, text: "Changed" }, retry)).status, 422);
+  assert.equal((await postMessage(base, id, key, { ...message, sender: "Sam" }, retry)).status, 422);
+  assert.equal((await postMessage(base, id, other.key, message, retry)).status, 403);
+  for (const invalid of ["", "short", "a".repeat(129)]) {
+    assert.equal((await postMessage(base, id, key, message, { "Idempotency-Key": invalid })).status, 400);
+  }
+  const trees = await (await fetch(`${base}/api/trees/${id}/sync/1`)).json();
+  assert.deepEqual(trees.map(tree => tree.messages.map(m => m.text)), [["Thanks!", "Full"], ["Next tree"]]);
+
+  // Another link has its own keys. A new key can repeat the same words.
+  assert.equal((await postMessage(base, other.id, other.key, message, retry)).status, 201);
+  const again = await postMessage(base, other.id, other.key, message, { "Idempotency-Key": "b".repeat(32) });
+  assert.deepEqual((await again.json()).messages, [message, message]);
+});
+
+test("waiting readers leave room for everyone else", { timeout: 20000 }, async t => {
+  const base = await serve(t, { ...environment(t), BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
+  const created = await create(base, "Team", 5);
+  const id = new URL(created.headers.get("location"), base).searchParams.get("tree");
+  const { accessKey } = await created.json();
+  const url = `${base}/api/trees/${id}/sync/1`;
+  const tag = (await fetch(url)).headers.get("etag");
+  const readers = [], refused = [];
+  async function join(client, count) {
+    for (let i = 0; i < count; i++) {
+      const reader = fetch(url, { headers: { "If-None-Match": tag, "X-Forwarded-For": client } });
+      readers.push(reader);
+      reader.then(r => { if (r.status === 429) refused.push(r); }, () => {});
+    }
+    // Let the server accept this group before the next one arrives.
+    assert.equal((await getRaw(`${base}/api/config`)).status, 200);
+  }
+  async function expectRefused(count) {
+    while (refused.length < count) await sleep(10);
+    await sleep(100);
+    assert.equal(refused.length, count);
+  }
+
+  // One address gets 64 waits.
+  await join("198.51.100.1", 70);
+  await expectRefused(6);
+  assert.equal(refused[0].headers.get("retry-after"), "10");
+  // Together, readers get 384.
+  for (let i = 2; i <= 6; i++) await join(`198.51.100.${i}`, 64);
+  await expectRefused(6);
+  await join("198.51.100.7", 3);
+  await expectRefused(9);
+
+  // Catching up doesn't need a wait, and neither does anything else.
+  assert.equal((await getRaw(url)).status, 200);
+  assert.equal((await getRaw(`${base}/`)).status, 200);
+  assert.equal((await postMessage(base, id, accessKey)).status, 201);
+  const statuses = (await Promise.all(readers)).map(r => r.status);
+  assert.equal(statuses.filter(status => status === 200).length, 384);
+  assert.equal(statuses.filter(status => status === 429).length, 9);
+  // Their slots are free again.
+  const next = (await fetch(url)).headers.get("etag");
+  const waiting = fetch(url, { headers: { "If-None-Match": next, "X-Forwarded-For": "198.51.100.1" } });
+  assert.equal(await Promise.race([waiting.then(r => r.status), sleep(300, "waiting")]), "waiting");
+  assert.equal((await postMessage(base, id, accessKey)).status, 201);
+  assert.equal((await waiting).status, 200);
+});
+
+test("one address can't hold every connection", async t => {
+  const base = await serve(t, { ...environment(t), BONSAI_TRUST_PROXY: "" });
+  const sockets = [];
+  let closed = 0;
+  t.after(() => sockets.forEach(socket => socket.destroy()));
+  for (let i = 0; i < 135; i++) {
+    const socket = connect(new URL(base).port, "127.0.0.1");
+    socket.on("error", () => {}).on("close", () => { closed++; }).resume();
+    await once(socket, "connect");
+    sockets.push(socket);
+  }
+  // Silent connections last 10 seconds. Those over the limit close at once.
+  const deadline = Date.now() + 3000;
+  while (closed < 7 && Date.now() < deadline) await sleep(10);
+  await sleep(100);
+  assert.equal(closed, 7);
+  sockets.forEach(socket => socket.destroy());
+  await sleep(100);
+  assert.equal((await getRaw(`${base}/api/config`)).status, 200);
+});
+
 test("sync distributes only committed flowers for the requested link, including rollover", async t => {
   const base = await serve(t, { ...environment(t), BONSAI_ALLOW_PUBLIC_TREE_CREATION: "true" });
   async function plant() {
@@ -560,6 +735,10 @@ test("sync distributes only committed flowers for the requested link, including 
   const update = await waiting;
   assert.equal(update.status, 200);
   assert.notEqual(update.headers.get("etag"), tag);
+  // A proxy that compresses responses weakens the tag. It still has to wait.
+  const weak = `W/${update.headers.get("etag")}`;
+  const signal = AbortSignal.timeout(300);
+  await assert.rejects(fetch(url + "/sync/1", { headers: { "If-None-Match": weak }, signal }), { name: "TimeoutError" });
   const next = await (await fetch(url + "/2")).json();
   const batch = await update.json();
   assert.deepEqual(batch, [await final.json(), next]);
