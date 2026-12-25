@@ -7,6 +7,8 @@
   <title>Bonsai</title>
   <link rel="icon" href="mark.svg">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <script src="font.js"></script>
+  <link rel="preload" href="atkinson.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="bonsai.js"></script>
   <script defer src="holders.js"></script>
@@ -35,9 +37,12 @@
   <header>
     <div class="brand"><img src="mark.svg" alt="" width="48" height="42">Bonsai</div>
     <nav aria-label="Tree controls">
+      <button id="choose-font" aria-haspopup="dialog" aria-label="Reading font">
+        <span aria-hidden="true">Aa</span><span class="wide-label">Font</span>
+      </button>
       <button id="view-3d" role="switch" aria-checked="false" aria-label="3D view" hidden>
         <span class="track" aria-hidden="true"></span>
-        <span>3D<span class="view-label"> view</span></span>
+        <span>3D<span class="wide-label"> view</span></span>
       </button>
       <button id="my-trees" aria-haspopup="dialog" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -133,6 +138,16 @@
       <p id="storage-warning" role="alert" hidden>This browser couldn’t save everything for offline use.</p>
     </div>
   </main>
+
+  <dialog id="fonts" aria-labelledby="fonts-title">
+    <button class="close" aria-label="Close">×</button>
+    <h2 id="fonts-title">Reading font</h2>
+    <fieldset aria-labelledby="fonts-title">
+      <label data-font="atkinson"><input type="radio" name="font" value="atkinson">Atkinson Hyperlegible</label>
+      <label data-font="opendyslexic"><input type="radio" name="font" value="opendyslexic">OpenDyslexic</label>
+    </fieldset>
+    <p class="note">This changes the font only for you. This browser uses it for every tree.</p>
+  </dialog>
 
   <dialog id="collection" aria-labelledby="collection-title">
     <button class="close" aria-label="Close">×</button>

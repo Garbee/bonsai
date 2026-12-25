@@ -139,6 +139,8 @@ test("a standalone binary serves every web asset from an otherwise empty directo
     ".svg": "image/svg+xml",
     ".png": "image/png",
     ".webp": "image/webp",
+    ".woff2": "font/woff2",
+    ".txt": "text/plain; charset=utf-8",
     ".webmanifest": "application/manifest+json",
   };
   for (const file of readdirSync(web).filter(file => !file.startsWith("."))) {
@@ -201,7 +203,7 @@ test("text assets are compressed only for clients that accept gzip", async t => 
     }
     assert.equal(plain.headers.vary, "accept-encoding", file);
   }
-  for (const file of ["landscape.webp", "icon-192.png"]) {
+  for (const file of ["landscape.webp", "icon-192.png", "atkinson.woff2"]) {
     const image = await getRaw(`${base}/${file}`, { "Accept-Encoding": "gzip" });
     assert.equal(image.headers["content-encoding"], undefined, file);
     assert.equal(image.headers.vary, undefined, file);

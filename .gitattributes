@@ -18,6 +18,7 @@
 *.pdf binary
 *.png binary
 *.webp binary
+*.woff2 binary
 *.zip binary
 
 # Generated files

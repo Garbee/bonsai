@@ -346,6 +346,7 @@ macro_rules! asset {
 const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("index.html", "text/html; charset=utf-8"),
     asset!("style.css", "text/css"),
+    asset!("font.js", "text/javascript"),
     asset!("bonsai.js", "text/javascript"),
     asset!("holders.js", "text/javascript"),
     asset!("draw.js", "text/javascript"),
@@ -372,6 +373,11 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
     asset!("noel.webp", "image/webp"),
     asset!("evergreen.webp", "image/webp"),
     asset!("starlight.webp", "image/webp"),
+    asset!("atkinson.woff2", "font/woff2"),
+    asset!("atkinson-ext.woff2", "font/woff2"),
+    asset!("opendyslexic.woff2", "font/woff2"),
+    asset!("opendyslexic-bold.woff2", "font/woff2"),
+    asset!("fonts.txt", "text/plain; charset=utf-8"),
 ];
 
 // The HTML, scripts and styles must agree even if only one file changed.
@@ -440,9 +446,9 @@ async fn asset(uri: Uri, headers: HeaderMap) -> Result<Response, StatusCode> {
     Ok(response)
 }
 
-// The images are already compressed. SVG is text.
+// The images and fonts are already compressed. SVG is text.
 fn is_text(mime: &str) -> bool {
-    !matches!(mime, "image/png" | "image/webp")
+    !matches!(mime, "image/png" | "image/webp" | "font/woff2")
 }
 
 // Compress a file the first time someone asks for it and keep the result.

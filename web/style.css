@@ -1,13 +1,46 @@
+/* The reading fonts. The page preloads Atkinson and loads OpenDyslexic only when
+   it's in use. The service worker saves both for offline reading. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url(atkinson.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url(atkinson-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: OpenDyslexic;
+  font-display: swap;
+  src: url(opendyslexic.woff2) format("woff2");
+}
+@font-face {
+  font-family: OpenDyslexic;
+  font-weight: 700;
+  font-display: swap;
+  src: url(opendyslexic-bold.woff2) format("woff2");
+}
+
 :root {
   --pine: #193f34;
   --muted: #516257;
   --paper: #fbf8ef;
   --line: #d7dacb;
-  --serif: Georgia, "Times New Roman", serif;
-  font: 16px/1.5 "Avenir Next", system-ui, sans-serif;
+  font: 16px/1.5 var(--font);
   color: var(--pine);
   background: var(--paper);
 }
+/* The page and each choice in the font dialog set their own. Avoid tight
+   letter spacing and italics, which make both fonts harder to read. */
+:root, [data-font="atkinson"] { --font: "Atkinson Hyperlegible Next", system-ui, sans-serif; }
+[data-font="opendyslexic"] { --font: OpenDyslexic, system-ui, sans-serif; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none; }
@@ -165,13 +198,13 @@ header {
   align-items: center;
 }
 .brand {
-  font: 500 35px/1 var(--serif);
-  letter-spacing: -.045em;
+  font: 500 35px/1 var(--font);
   gap: 10px;
 }
 nav { gap: 28px; }
 nav button { font-size: 15px; min-height: 44px; }
 nav button:hover { color: #397457; }
+#choose-font { min-width: 24px; }
 .track {
   width: 39px;
   border-radius: 20px;
@@ -208,8 +241,7 @@ main {
   padding: max(80px, 9.5svh) 0 max(32px, 5svh);
 }
 h1, h2 {
-  font: 400 clamp(44px, 6.9svh, 80px)/1.1 var(--serif);
-  letter-spacing: -.04em;
+  font: 400 clamp(44px, 6.9svh, 80px)/1.1 var(--font);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -241,7 +273,7 @@ h1, h2 {
 #new-messages:hover { background: #f8d1c0; }
 #complete {
   margin: 6px 0 0;
-  font: italic 21px/1.25 var(--serif);
+  font: 21px/1.25 var(--font);
 }
 .stage {
   display: flex;
@@ -528,7 +560,7 @@ dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
 .draft-actions { display: flex; justify-content: space-between; gap: 8px; }
 .draft-actions button { min-height: 36px; font-size: 14px; }
 #discard { color: #904737; }
-#prompt { margin-top: 2px; font: italic 18px/1.35 var(--serif); }
+#prompt { margin-top: 2px; font: 18px/1.35 var(--font); }
 #compose label:has([name=sender]) { margin-top: 6px; }
 
 #plant { width: min(900px, 94vw); padding: 0; }
@@ -548,8 +580,7 @@ dialog .primary { margin-top: 24px; width: 100%; min-height: 50px; }
   min-width: 0;
 }
 #preview-title {
-  font: 34px/1.1 var(--serif);
-  letter-spacing: -.04em;
+  font: 34px/1.1 var(--font);
   width: 85%;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -614,6 +645,8 @@ fieldset img, fieldset canvas {
 }
 fieldset canvas { object-fit: contain; padding: 6px; height: 42px; margin-bottom: 0; }
 #plant .primary { margin-top: 16px; }
+#fonts fieldset { display: grid; gap: 10px; border: 0; margin: 0; padding: 0; }
+#fonts label { padding: 14px; font: 18px/1.4 var(--font); }
 .share-row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 .share-row button { padding: 8px 12px; font-size: 14px; background: #e2ead9; }
 .share-row button:hover { background: #d7e4c9; }
@@ -767,8 +800,8 @@ main:has(#read:not([hidden])) { justify-content: space-evenly; }
   dialog { padding: 34px 24px 28px; }
   h2 { font-size: 31px; }
 }
-@media (max-width: 475px) {
-  .view-label { display: none; }
+@media (max-width: 560px) {
+  .wide-label { display: none; }
   #view-3d { gap: 6px; }
   nav { gap: 12px; }
   .outline { padding-inline: 9px; }
@@ -783,8 +816,30 @@ main:has(#read:not([hidden])) { justify-content: space-evenly; }
   fieldset label { font-size: 13px; }
   .details { grid-template-columns: minmax(0, 1fr) 6em; gap: 10px; }
 }
+@media (max-width: 420px) {
+  :root:not([data-font="opendyslexic"]) header:has(#new-tree:not([hidden])) .brand img { display: none; }
+}
 @media (max-width: 345px) {
-  header:has(#new-tree:not([hidden])) .brand img { display: none; }
+  header { left: 10px; right: 10px; }
+  nav { gap: 5px; }
+  .outline { padding-inline: 7px; }
+}
+/* OpenDyslexic is much wider. Shorten the labels sooner, then give the
+   controls a row of their own. */
+@media (max-width: 930px) {
+  [data-font="opendyslexic"] {
+    :is(.wide-label, nav svg) { display: none; }
+    .brand { font-size: 24px; }
+    nav { gap: 10px; }
+  }
+}
+@media (max-width: 549px) {
+  [data-font="opendyslexic"] {
+    header { flex-direction: column; align-items: stretch; top: 14px; }
+    nav { justify-content: space-between; gap: 5px; }
+    .heading { margin-top: 32px; }
+    #plant fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 }
 @media (max-height: 840px) and (min-width: 701px) {
   main { padding-block: max(70px, 9.5svh) 3.4svh; gap: 20px; }

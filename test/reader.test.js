@@ -134,6 +134,39 @@ test("the keepsake preserves message order, literal user text and line breaks wi
   assert.doesNotMatch(html, /<script|https?:|\?tree=/i);
 });
 
+test("the keepsake embeds only the reader's font, without a switch, and works without it", async () => {
+  let online = true;
+  const { keepsakeFonts, keepsakeHTML } = client({
+    AbortSignal,
+    fetch: async file => ({ ok: online, blob: async () => file }),
+    FileReader: class {
+      readAsDataURL(file) {
+        this.result = `data:font/woff2;base64,${file}`;
+        queueMicrotask(() => this.onload());
+      }
+    },
+  });
+  const fontsFor = async (font, text) =>
+    [...await keepsakeFonts(font, text)].map(({ data }) => data.split(",")[1]);
+  assert.deepEqual(await fontsFor("atkinson", "Zoë’s “thank you” – €5 🌸"), ["atkinson.woff2"]);
+  assert.deepEqual(await fontsFor("atkinson", "Dąbrowska"), ["atkinson.woff2", "atkinson-ext.woff2"]);
+  assert.deepEqual(await fontsFor("opendyslexic", "Dąbrowska"), ["opendyslexic.woff2"]);
+
+  const page = async font => keepsakeHTML("Mira", tree.messages, "data:image/jpeg;base64,AAAA",
+    await keepsakeFonts(font, "Dąbrowska"));
+  const families = { atkinson: '"Atkinson","Atkinson Extended",system-ui', opendyslexic: '"OpenDyslexic",system-ui' };
+  for (const [font, family] of Object.entries(families)) {
+    const html = await page(font);
+    assert.match(html, /font-src data:/);
+    assert.ok(html.includes(`font:1.1rem/1.6 ${family}`), font);
+    assert.doesNotMatch(html, /<script|<input|<button|https?:/i);
+  }
+
+  online = false;
+  assert.deepEqual(await fontsFor("opendyslexic", "Dąbrowska"), []);
+  assert.doesNotMatch(await page("atkinson"), /@font-face|Atkinson/);
+});
+
 test("live updates preserve the selected flower, reading position and keyboard focus", () => {
   const handlers = {};
   const controls = new Map();

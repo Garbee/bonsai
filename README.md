@@ -77,10 +77,27 @@ front view of the tree, all its messages and sender names. Anyone with the
 file can read it offline. It contains no shared link or access key.
 Choose **View next tree** when you’re ready to continue.
 
+## Choose a reading font
+
+Bonsai uses [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/),
+made for readers with low vision, with letters that are hard to mix up. You can
+switch to [OpenDyslexic](https://opendyslexic.org/), made for readers with
+dyslexia, with heavier bottoms on each letter.
+
+Choose **Font** at the top of the page, shown as **Aa** on small screens. The
+choice applies only to you. The browser remembers it for every tree.
+
+Both fonts come with the app and work offline. They cover Latin letters.
+Other scripts use your device’s fonts. Both fonts use the
+[SIL Open Font License](web/fonts.txt).
+
+A downloaded keepsake uses the font you have chosen at the time and includes
+it in the file. To change its font, switch in the app and download it again.
+
 ## Read trees offline
 
 Open a link online once over HTTPS or on localhost (including `127.0.0.1`).
-The browser downloads the app, backgrounds and numbered trees for that link.
+The browser downloads the app, backgrounds, fonts and numbered trees for that link.
 Once saved, you can reopen the link or use **My trees** in the same browser
 to read messages, change trees and use both 2D and 3D offline.
 

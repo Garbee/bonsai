@@ -66,23 +66,60 @@ async function treePortrait(tree) {
   return cover.toDataURL("image/jpeg", .95);
 }
 
-function keepsakeHTML(title, messages, portrait) {
-  // Only the portrait and plain text belong in the portable copy. Escape all
-  // user-supplied text, including the title, before embedding it in markup.
+// Embed the reader's font so the file looks the same offline and on any device.
+// Keepsakes have no bold text. Few names and messages need Atkinson's extended
+// Latin letters, so add those only when they do.
+async function keepsakeFonts(font, text) {
+  const files = font === "opendyslexic" ? [["OpenDyslexic", "opendyslexic.woff2"]] : [["Atkinson", "atkinson.woff2"]];
+  if (font !== "opendyslexic" && /[\u0100-\u02ff\u1d00-\u1eff\u20a0-\u20ab\u20ad-\u20c0\u2c60-\u2c7f\ua720-\ua7ff]/.test(text)) {
+    files.push(["Atkinson Extended", "atkinson-ext.woff2"]);
+  }
+  try {
+    return await Promise.all(files.map(async ([family, file]) => {
+      const response = await fetch(file, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error("Font unavailable");
+      const reader = new FileReader();
+      const loaded = new Promise((resolve, reject) => {
+        reader.onload = () => resolve({ family, data: reader.result });
+        reader.onerror = () => reject(reader.error);
+      });
+      reader.readAsDataURL(await response.blob());
+      return loaded;
+    }));
+  } catch {
+    // File previews can't read the font. The device's own font still works.
+    return [];
+  }
+}
+
+function keepsakeHTML(title, messages, portrait, fonts = []) {
+  // Only the portrait, font and plain text belong in the portable copy. Escape
+  // all user-supplied text, including the title, before embedding it in markup.
   const escape = text => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const notes = messages.map(({ sender, text }) =>
     `<article><h2 dir="auto">From ${escape(sender)}</h2><p dir="auto">${escape(text)}</p></article>`,
   );
+  const faces = fonts.map(({ family, data }) =>
+    `@font-face { font-family:"${family}"; font-weight:200 800; src:url(${data}) format("woff2") }`);
+  if (fonts.length) {
+    const owner = fonts[0].family === "OpenDyslexic"
+      ? "OpenDyslexic: Copyright 2019 Abbie Gonzalez, with Reserved Font Name OpenDyslexic."
+      : "Atkinson Hyperlegible Next: Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors.";
+    faces.unshift(`/* ${owner}\n   SIL Open Font License 1.1. */`);
+  }
+  // The browser takes each letter from the first family that has it.
+  const families = [...fonts.map(({ family }) => `"${family}"`), "system-ui", "sans-serif"].join(",");
   return `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)} · Bonsai</title>
 <style>
+${faces.join("\n")}
 body { margin:0 auto; max-width:58rem; padding:3rem 0; background:#fbf8ef; color:#193f34;
-  font: 1.1rem/1.6 "Avenir Next",system-ui,sans-serif; text-align:center; overflow-wrap:anywhere }
-h1,h2 { font:normal clamp(2rem,6vw,4rem)/1.15 Georgia,serif; letter-spacing:-.035em; margin:0 0 .6rem }
+  font:1.1rem/1.6 ${families}; text-align:center; overflow-wrap:anywhere }
+h1,h2 { font-size:clamp(2rem,6vw,4rem); font-weight:normal; line-height:1.15; margin:0 0 .6rem }
 h2 { font-size:1.7rem }
 h1,article { padding-inline:1.5rem }
 img { display:block; width:100%; margin:1rem auto }
@@ -99,7 +136,9 @@ ${notes.join("\n")}
 }
 
 async function downloadKeepsake(tree, title) {
-  const html = keepsakeHTML(title, tree.messages, await treePortrait(tree));
+  const text = title + tree.messages.map(message => message.sender + message.text).join("");
+  const [portrait, fonts] = await Promise.all([treePortrait(tree), keepsakeFonts(currentFont(), text)]);
+  const html = keepsakeHTML(title, tree.messages, portrait, fonts);
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;

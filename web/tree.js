@@ -16,6 +16,7 @@ const plantForm = plant.querySelector("form");
 const compose = get("compose");
 const collection = get("collection");
 const created = get("created");
+const fontDialog = get("fonts");
 const messageForm = compose.querySelector("form");
 const { message, accessKey } = messageForm.elements;
 const haiku = get("haiku");
@@ -193,6 +194,12 @@ get("keepsake").onclick = async () => {
 for (const close of document.querySelectorAll("dialog .close")) {
   close.onclick = () => close.closest("dialog").close();
 }
+
+get("choose-font").onclick = () => {
+  fontDialog.querySelector(`[value="${currentFont()}"]`).checked = true;
+  fontDialog.showModal();
+};
+fontDialog.oninput = event => chooseFont(event.target.value, warnStorage);
 
 // Keep a pending submission attached to its dialog and the selected tree.
 function setSending(dialog, sending) {
